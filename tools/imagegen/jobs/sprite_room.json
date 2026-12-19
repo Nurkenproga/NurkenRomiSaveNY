@@ -1,0 +1,15 @@
+{
+  "provider": "gemini",
+  "model": "gemini-nano-banana-3",
+  "style": "style.txt",
+  "aspect": "1:1",
+  "size": "2K",
+  "n": 2,
+  "refs": [
+    "src/assets/characters/nurken_sheet.jpg",
+    "src/assets/characters/roma_sheet.jpg",
+    "src/assets/characters/nurken_portrait.jpg",
+    "src/assets/characters/roma_portrait.jpg"
+  ],
+  "prompt": "IDENTITY: image 1 and 3 = HIM, image 2 and 4 = HER — the approved character designs. TASK: a low-resolution GAME SPRITE of these two characters, full body, front view, standing side by side, him on the left, her on the right very close to him, her head at his shoulder level (he is a head taller). Same outfits as on the model sheets. Draw it as a REAL low-res sprite: the whole figure of him is only about 64 art-pixels tall, every art-pixel is a big crisp square of identical size on a strict grid, limited palette (~24 colors), 1-pixel dark outline, no anti-aliasing, no blur. Faces must stay readable at this size: clear dark eyes (2 px each), his near-black hair with volume on top and fringe, her long chestnut hair over the shoulder, her rosy cheeks. Calm happy expressions. Background: perfectly flat solid pure magenta #FF00FF, no floor shadow, nothing else."
+}

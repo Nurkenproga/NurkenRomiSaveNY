@@ -1,0 +1,17 @@
+{
+  "provider": "gemini",
+  "model": "gemini-nano-banana-3",
+  "style": "style.txt",
+  "aspect": "3:4",
+  "size": "2K",
+  "n": 3,
+  "refs": [
+    "tools/refs/roma_selfie_night.jpg",
+    "tools/refs/roma_coat.jpg",
+    "tools/refs/roma_mountains.jpg",
+    "tools/refs/roma_bridge_3.jpg",
+    "tools/refs/roma_bridge_2.jpg",
+    "tools/refs/roma_flowers.jpg"
+  ],
+  "prompt": "TASK: a single detailed head-and-shoulders character portrait of the young woman shown in ALL attached photos (same person in every photo; ignore any partial second person at the edges). Front view, very slightly turned, a gentle warm smile, dark eyes looking at the viewer.\nHer real features to keep: round soft face, bright light glowing skin, slightly rosy cheeks, dark almond-shaped eyes, straight soft eyebrows, full lips; long straight dark-chestnut hair below the chest with a warm reddish-brown sheen and a slight wave at the ends, middle part, one section of hair draped forward over her shoulder.\nOutfit: the dark brown coat from her photo.\nBackground: plain dark navy (#141a40) with a subtle warm lamp glow from the left and a cyan rim light on the right edge of her hair and shoulder. This is a character reference portrait — clean, centered, nothing else in frame."
+}

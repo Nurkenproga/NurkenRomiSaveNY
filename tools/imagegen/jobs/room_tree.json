@@ -1,0 +1,10 @@
+{
+  "provider": "gemini",
+  "model": "gemini-nano-banana-3",
+  "style": "style.txt",
+  "aspect": "9:16",
+  "size": "2K",
+  "n": 2,
+  "refs": [],
+  "prompt": "A single tall, lush, full Nordmann fir Christmas tree, front view, centered, filling the whole image height from top to bottom, standing in a woven wicker basket pot with a thin red ribbon. COMPLETELY UNDECORATED: no ornaments, no lights, no star, no garland, no snow. Rich dense layered drooping branches with clear depth: deep shadowed gaps inside, branch tips lit warm amber from a floor lamp on the left and cool blue moonlight on the right edge. Elegant natural silhouette, slightly irregular edges, a straight tip at the top. Background: perfectly flat solid pure magenta #FF00FF, no floor, no shadow, nothing else in the image. Pixel art sprite for a game, clean dark outline around the silhouette."
+}

@@ -1,0 +1,14 @@
+{
+  "provider": "gemini",
+  "model": "gemini-nano-banana-3",
+  "style": "style.txt",
+  "aspect": "3:2",
+  "size": "2K",
+  "n": 2,
+  "refs": [
+    "src/assets/characters/roma_portrait.jpg",
+    "tools/refs/roma_selfie_night.jpg",
+    "tools/refs/roma_mountains.jpg"
+  ],
+  "prompt": "The FIRST attached image is the APPROVED character design — match it exactly (same face, same hair, same rendering style, same palette). The other attached photos are the real person, for extra identity accuracy. Same person in every view of the sheet; do not change the face between views.\nTASK: an EXPRESSION SHEET of the young woman (petite, about a head shorter than him): a 3×2 grid of six head-and-shoulders portraits, same framing, same angle (front, very slightly turned), same outfit (the dark brown double-breasted coat with high collar), same lighting, on plain dark navy (#141a40), thin even gaps between cells. Expressions in order: (1) gentle warm smile; (2) big happy laugh; (3) playful kiss-pout (lips pursed like a little kiss), slightly squinting; (4) worried, eyebrows raised in the middle, biting lip; (5) surprised, mouth open; (6) determined and confident, small smirk, chin up. Only the expression changes — the face identity, hair and proportions stay identical in all six."
+}

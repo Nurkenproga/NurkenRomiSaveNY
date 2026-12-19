@@ -1,0 +1,14 @@
+{
+  "provider": "gemini",
+  "model": "gemini-nano-banana-3",
+  "style": "style.txt",
+  "aspect": "3:2",
+  "size": "2K",
+  "n": 2,
+  "refs": [
+    "src/assets/characters/nurken_portrait.jpg",
+    "tools/refs/nurken_mountains.jpg",
+    "tools/refs/nurken_bridge_3.jpg"
+  ],
+  "prompt": "The FIRST attached image is the APPROVED character design — match it exactly (same face, same hair, same rendering style, same palette). The other attached photos are the real person, for extra identity accuracy. Same person in every view of the sheet; do not change the face between views.\nTASK: an EXPRESSION SHEET of the young man (tall and slim): a 3×2 grid of six head-and-shoulders portraits, same framing, same angle (front, very slightly turned), same outfit (black puffer jacket over a white t-shirt), same lighting, on plain dark navy (#141a40), thin even gaps between cells. Expressions in order: (1) calm neutral; (2) soft warm smile; (3) big happy laugh, eyes squinting; (4) sad, missing someone, eyes down; (5) surprised, eyebrows up, mouth slightly open; (6) sleepy and relaxed, eyes half-closed. Only the expression changes — the face identity, hair and proportions stay identical in all six."
+}

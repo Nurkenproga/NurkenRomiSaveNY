@@ -1,0 +1,15 @@
+{
+  "provider": "gemini",
+  "model": "gemini-nano-banana-3",
+  "style": "style.txt",
+  "aspect": "4:3",
+  "size": "2K",
+  "n": 2,
+  "refs": [
+    "art/drafts/chibi_nurken/2026-12-18T21-35-33-2.jpg",
+    "src/assets/characters/roma_sheet.jpg",
+    "src/assets/characters/roma_portrait.jpg",
+    "src/assets/characters/roma/room.png"
+  ],
+  "prompt": "SCALE AND STYLE: the FIRST attached image is the finished walk sheet of HIM (her boyfriend). Draw HER sheet in EXACTLY the same style, same art-pixel size, same grid layout and same frame spacing, so both can be used in one game. She is noticeably SHORTER than him: her whole figure is about 85% of his height (her head top at his eye level).\nIDENTITY: the attached images are the approved design of HER — keep the hair shape, hair color, outfit colors, so the character is instantly recognizable even as a tiny chibi. Character: a young woman: long dark-chestnut hair with reddish sheen falling below the shoulders, one strand over the shoulder, round face with rosy cheeks, dark eyes; dark brown double-breasted coat, dark blue jeans, light sneakers; petite (a little shorter chibi).\nTASK: a classic top-down RPG WALK-CYCLE SPRITE SHEET of this ONE character in cute chibi proportions (head about 40% of the body height, like cozy indie RPGs), simple readable pixel art. Exactly 4 rows × 3 columns, a strict evenly spaced grid, all 12 frames the same size and aligned on the same baseline: row 1 = walking DOWN (facing the viewer), row 2 = walking LEFT, row 3 = walking RIGHT, row 4 = walking UP (back view). Columns: left foot forward, standing, right foot forward. Each frame is about 20×30 art-pixels; every art-pixel is a big crisp square of identical size, limited palette (~16 colors), 1-pixel dark outline, no anti-aliasing, no blur, no shadows on the ground, no text, no labels, no grid lines. Background: perfectly flat solid pure magenta #FF00FF."
+}

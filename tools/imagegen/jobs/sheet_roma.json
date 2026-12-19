@@ -1,0 +1,14 @@
+{
+  "provider": "gemini",
+  "model": "gemini-nano-banana-3",
+  "style": "style.txt",
+  "aspect": "16:9",
+  "size": "2K",
+  "n": 2,
+  "refs": [
+    "src/assets/characters/roma_portrait.jpg",
+    "tools/refs/roma_selfie_night.jpg",
+    "tools/refs/roma_mountains.jpg"
+  ],
+  "prompt": "The FIRST attached image is the APPROVED character design — match it exactly (same face, same hair, same rendering style, same palette). The other attached photos are the real person, for extra identity accuracy. Same person in every view of the sheet; do not change the face between views.\nTASK: a CHARACTER REFERENCE SHEET of the young woman (petite, about a head shorter than him) on a plain dark navy (#141a40) background, evenly spaced in one row, nothing else: (1) head-and-shoulders front view, (2) head 3/4 view, (3) head side profile, (4) full-body front view standing relaxed, (5) full-body back view. Outfit: the dark brown double-breasted coat with high collar, dark jeans, light sneakers. Consistent soft lighting with a cyan rim light. Clean model-sheet layout like for a game studio."
+}

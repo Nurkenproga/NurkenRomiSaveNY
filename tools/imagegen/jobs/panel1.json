@@ -1,0 +1,14 @@
+{
+  "provider": "gemini",
+  "model": "gemini-nano-banana-3",
+  "style": "style.txt",
+  "aspect": "3:2",
+  "size": "2K",
+  "n": 2,
+  "refs": [
+    "src/assets/characters/nurken_portrait.jpg",
+    "src/assets/characters/nurken_sheet.jpg",
+    "tools/refs/nurken_mountains.jpg"
+  ],
+  "prompt": "IDENTITY: attached images 1–2 are the APPROVED character design of HIM (portrait + model sheet). Draw him exactly like this (same face, hair, proportions, rendering style). Other attached photos are the real person, for identity accuracy only. Instantly recognizable. No text, no letters, no speech bubbles.\nComic panel 1, Almaty, night of December 20. HIM only : in a cozy small apartment he stands by a big window, holding a fresh UNDECORATED bare Christmas fir tree in one arm, snowflakes melting on his dark hair and black puffer jacket, soft proud smile. Behind the window: night Almaty — snowy Zailiyskiy Alatau mountains under the moon, Kok-Tobe TV tower with a small red light, a carpet of warm city lights, falling snow. Warm floor lamp on the left, bookshelf, cool blue moonlight. Medium shot, slight low angle, cinematic."
+}

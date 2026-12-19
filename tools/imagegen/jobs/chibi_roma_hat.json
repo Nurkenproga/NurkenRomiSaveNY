@@ -1,0 +1,13 @@
+{
+  "provider": "gemini",
+  "model": "gemini-nano-banana-3",
+  "style": "style.txt",
+  "aspect": "4:3",
+  "size": "2K",
+  "n": 2,
+  "refs": [
+    "art/drafts/chibi_roma/2026-12-18T21-37-21-2.jpg",
+    "src/assets/characters/roma_portrait.jpg"
+  ],
+  "prompt": "The FIRST attached image is the finished, approved walk sprite sheet of this girl. Redraw EXACTLY the same sheet — same grid 4 rows × 3 columns, same frame positions, same poses, same size, same pixel scale, same face, hair, coat, jeans and sneakers — with ONE change: she now wears a cozy red Santa hat with white fur trim and a white pom-pom (the tip of the hat falls to one side), and a short knitted red-and-white scarf. The hat sits on top of her hair; her long chestnut hair is still visible below it. Keep row order: DOWN, LEFT, RIGHT, UP (back view — hat seen from behind). Simple readable pixel art, every art-pixel a big crisp square, 1-pixel dark outline, no anti-aliasing, no blur, no text, no grid lines. Background: perfectly flat solid pure magenta #FF00FF."
+}

@@ -1,0 +1,14 @@
+{
+  "provider": "gemini",
+  "model": "gemini-nano-banana-3",
+  "style": "style.txt",
+  "aspect": "3:2",
+  "size": "2K",
+  "n": 2,
+  "refs": [
+    "src/assets/characters/roma_portrait.jpg",
+    "src/assets/characters/roma_sheet.jpg",
+    "tools/refs/roma_selfie_night.jpg"
+  ],
+  "prompt": "IDENTITY: attached images 1–2 are the APPROVED character design of HER (portrait + model sheet). Draw her exactly like this (same face, hair, proportions, rendering style). Other attached photos are the real person, for identity accuracy only. Instantly recognizable. No text, no letters, no speech bubbles.\nComic panel 2, Istanbul, the same night. HER only , in her brown coat, standing on a balcony with a glass railing, looking at her phone with a playful mischievous smile and one raised eyebrow, as if saying 'a bald tree? no way'. Behind her: the Bosphorus at night, the illuminated Bosphorus Bridge with colorful LED lights reflected in dark water, silhouette of a mosque with glowing minarets, light snow. Phone screen lights her face with soft cyan light, warm city rim light on her hair. Medium close-up at shoulder height."
+}

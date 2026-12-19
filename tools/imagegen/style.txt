@@ -1,0 +1,8 @@
+STYLE: high-quality modern pixel art, like a detailed indie pixel-art graphic novel or a cinematic modern pixel-art game. Small, fine, crisp pixels with a consistent pixel grid; carefully placed hand-crafted pixel clusters; limited but rich palette of deep night blues and violets with warm amber lamp light and cyan rim light; soft cinematic lighting; no blur, no painterly smudging, no photo texture.
+NOT: anime, chibi, Minecraft, 8-bit/NES, huge blocky pixels, generic game character, 3D render, photo filter.
+
+IDENTITY (highest priority): the attached photographs show the two real people. Preserve their real identity exactly — face shape, forehead proportions, eye shape and spacing, eyebrows, nose structure, lips, jawline, hairline and hairstyle, skin tone, apparent age. Do not beautify, idealize, slim, or redesign the faces. The pixel-art style is applied ON TOP of their real features; a friend must instantly recognize them.
+
+PRIORITY ORDER: likeness first, style second. Never simplify or reduce facial detail for the sake of the pixel grid — use enough small pixels on the face (eyes, eyelids, brows, nose, lips, jaw) to keep the exact likeness.
+
+No text, no letters, no logos, no watermark.

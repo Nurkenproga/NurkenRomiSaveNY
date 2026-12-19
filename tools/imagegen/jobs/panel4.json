@@ -1,0 +1,15 @@
+{
+  "provider": "gemini",
+  "model": "gemini-nano-banana-3",
+  "style": "style.txt",
+  "aspect": "3:2",
+  "size": "2K",
+  "n": 2,
+  "refs": [
+    "src/assets/characters/roma_portrait.jpg",
+    "src/assets/characters/roma_sheet.jpg",
+    "src/assets/characters/roma/face_determined.jpg",
+    "tools/refs/roma_mountains.jpg"
+  ],
+  "prompt": "IDENTITY: attached images 1–2 are the APPROVED character design of HER (portrait + model sheet). Draw her exactly like this (same face, hair, proportions, rendering style). Other attached photos are the real person, for identity accuracy only. Instantly recognizable. No text, no letters, no speech bubbles.\nComic panel 4, title moment 'Operation New Year begins'. Close-up of HER : determined and happy, confident warm smile, eyes shining, chin slightly up, one hand raised in a small fist of determination. Dramatic manga-style radial light rays in deep blue and violet behind her, sparkles and tiny stars, pink and cyan rim light on her long chestnut hair. Energetic and heartwarming. Face clearly recognizable."
+}

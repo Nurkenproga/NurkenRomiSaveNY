@@ -1,0 +1,13 @@
+{
+  "job": "portrait_nurken",
+  "provider": "gemini",
+  "model": "gemini-nano-banana-3",
+  "prompt": "STYLE: high-quality modern pixel art, like a detailed indie pixel-art graphic novel or a cinematic modern pixel-art game. Small, fine, crisp pixels with a consistent pixel grid; carefully placed hand-crafted pixel clusters; limited but rich palette of deep night blues and violets with warm amber lamp light and cyan rim light; soft cinematic lighting; no blur, no painterly smudging, no photo texture.\nNOT: anime, chibi, Minecraft, 8-bit/NES, huge blocky pixels, generic game character, 3D render, photo filter.\n\nIDENTITY (highest priority): the attached photographs show the two real people. Preserve their real identity exactly — face shape, forehead proportions, eye shape and spacing, eyebrows, nose structure, lips, jawline, hairline and hairstyle, skin tone, apparent age. Do not beautify, idealize, slim, or redesign the faces. The pixel-art style is applied ON TOP of their real features; a friend must instantly recognize them.\n\nPRIORITY ORDER: likeness first, style second. Never simplify or reduce facial detail for the sake of the pixel grid — use enough small pixels on the face (eyes, eyelids, brows, nose, lips, jaw) to keep the exact likeness.\n\nNo text, no letters, no logos, no watermark.\n\nTASK: a single detailed head-and-shoulders character portrait of the young man shown in ALL attached photos (same person in every photo, cropped from different shots; ignore any partial second person at the edges). Front view, very slightly turned, calm neutral expression with a faint soft smile, relaxed almost sleepy narrow eyes looking at the viewer.\nHis real features to keep: long oval face, pointed chin, straight neat nose, narrow almond-shaped eyes, light even skin; dark brown almost black medium-length hair with volume on top and a soft fringe falling onto the forehead, shorter at the sides.\nOutfit: simple black puffer jacket over a white t-shirt.\nBackground: plain dark navy (#141a40) with a subtle warm lamp glow from the left and a cyan rim light on the right edge of his hair and shoulder. This is a character reference portrait — clean, centered, nothing else in frame.",
+  "refs": [
+    "tools/refs/nurken_mountains.jpg",
+    "tools/refs/nurken_mirror.jpg",
+    "tools/refs/nurken_bridge_2.jpg",
+    "tools/refs/nurken_bridge_3.jpg"
+  ],
+  "note": ""
+}

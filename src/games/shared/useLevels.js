@@ -1,0 +1,33 @@
+// Общая логика уровней мини-игры: интро → игра → «Ура!»/«Почти!» → дальше; звёзды, сохранение, меню переигровки.
+// Использование: const g = useLevels(2, LEVELS, { reset }); g.clear(stars) / g.fail() из игры; <LevelShell :g="g" …/> рисует карточки.
+import { reactive, computed } from 'vue';
+import { store, gameSave } from '../../store.js';
+
+export function useLevels(day, levels, { reset = () => {} } = {}) {
+  const save = gameSave(day);
+  const replay = store.done.has(day);
+  const last = levels.length - 1;
+  const ui = reactive({ phase: replay ? 'menu' : 'intro', level: replay ? 0 : Math.min(save.reached, last), single: false, stars: 0 });
+  const L = () => levels[ui.level];
+  const g = {
+    ui, save, replay, levels, L,
+    totalStars: computed(() => save.stars.reduce((a, b) => a + (b || 0), 0)),
+    start() { if (ui.phase === 'play') return; reset(); ui.phase = 'play'; },
+    clear(stars = 3) {
+      if (ui.phase !== 'play') return;
+      ui.phase = 'clear'; ui.stars = stars;
+      save.stars[ui.level] = Math.max(save.stars[ui.level] || 0, stars);
+      save.reached = Math.max(save.reached, ui.level + 1);
+    },
+    fail() { if (ui.phase === 'play') ui.phase = 'fail'; },
+    next() {
+      if (ui.phase !== 'clear') return;
+      if (ui.single) return g.toMenu();
+      if (ui.level < last) { ui.level++; ui.phase = 'intro'; } else ui.phase = 'done';
+    },
+    toMenu() { ui.single = false; ui.phase = 'menu'; },
+    pick(i) { if (i > save.reached || i > last) return; ui.level = i; ui.single = true; ui.phase = 'intro'; },
+    playAll() { ui.level = 0; ui.single = false; ui.phase = 'intro'; }
+  };
+  return g;
+}

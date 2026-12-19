@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0d22">
+<title>Roma & Nurken — Saving Christmas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0d22; --panel: #131a3c; --ink: #f7efdc; --muted: #a9b0d6;
+    --gold: #f2c46b; --red: #e04555; --line: #05060f; --green: #4fd18b;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: radial-gradient(ellipse at 50% -10%, #1d2758 0%, #0a0d22 55%) fixed, var(--bg);
+    color: var(--ink);
+    font-family: 'Press Start 2P', 'Courier New', monospace;
+    -webkit-font-smoothing: none;
+    min-height: 100vh;
+    padding-bottom: 60px;
+  }
+  header { text-align: center; padding: 32px 16px 18px; }
+  .kicker { color: var(--muted); letter-spacing: 1px; font-size: 10px; text-transform: uppercase; }
+  h1 {
+    margin: 18px 0 0; font-size: clamp(24px, 5.4vw, 54px); line-height: 1.2; color: var(--gold);
+    text-shadow: 4px 4px 0 #7a1d2b, 8px 8px 0 var(--line);
+    letter-spacing: 2px;
+  }
+  h1 span { color: var(--red); text-shadow: 4px 4px 0 #3b0c14, 8px 8px 0 var(--line); }
+  .sub { margin-top: 16px; font-size: clamp(10px, 1.8vw, 16px); color: var(--ink); letter-spacing: 3px; text-transform: uppercase; }
+
+  .stage { max-width: 1040px; margin: 0 auto; padding: 0 16px; }
+  .frame {
+    position: relative; background: var(--line);
+    border: 4px solid var(--line);
+    box-shadow: 0 0 0 4px var(--gold), 0 0 0 8px var(--line), 0 24px 70px rgba(0,0,0,.6);
+  }
+  #game { display: block; width: 100%; aspect-ratio: 16 / 9; image-rendering: pixelated; image-rendering: crisp-edges; }
+
+  .dialog {
+    position: absolute; left: 3%; right: 3%; top: 4%;
+    background: rgba(9, 11, 30, .92);
+    border: 3px solid var(--ink); box-shadow: 0 0 0 3px var(--line), 6px 6px 0 3px rgba(0,0,0,.4);
+    padding: clamp(6px, 1.4vw, 14px) clamp(10px, 2vw, 18px);
+    font-size: clamp(8px, 1.45vw, 14px); line-height: 1.8;
+    cursor: pointer; user-select: none; min-height: 3.4em;
+  }
+  .dialog .who { color: var(--gold); margin-bottom: 4px; }
+  .dialog .who.boy { color: #9fc4ff; }
+  .dialog .next { position: absolute; right: 12px; bottom: 6px; color: var(--gold); animation: bob .8s steps(2) infinite; }
+  @keyframes bob { 50% { transform: translateY(3px); } }
+
+  .hint { text-align: center; color: var(--muted); margin: 22px 0 6px; font-size: 10px; line-height: 2.6; }
+  .hint b { color: var(--ink); background: #222a55; padding: 1px 7px; border-bottom: 3px solid #0c1030; margin: 0 2px; }
+
+  .pad { display: flex; justify-content: center; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+  .pad button {
+    font: inherit; font-size: 16px; color: var(--ink); background: #222a55;
+    border: 3px solid var(--line); box-shadow: inset -3px -3px 0 #121736, inset 3px 3px 0 #39437e;
+    width: 58px; height: 52px; cursor: pointer; touch-action: none;
+  }
+  .pad button:active, .pad button.on { background: #2f3a75; transform: translateY(2px); }
+  .pad button.wide { width: auto; padding: 0 14px; font-size: 11px; }
+
+  .cards-title { text-align: center; margin: 56px 0 24px; font-size: 18px; color: var(--gold); letter-spacing: 2px; text-shadow: 3px 3px 0 var(--line); }
+  .cards { max-width: 1040px; margin: 0 auto; padding: 0 16px; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 28px; }
+  .card {
+    background: var(--panel); border: 4px solid var(--line);
+    box-shadow: 0 0 0 4px #2a3470, 8px 8px 0 4px rgba(0,0,0,.45);
+    display: grid; grid-template-columns: auto 1fr; gap: 18px; padding: 18px; align-items: center;
+  }
+  .card.main { box-shadow: 0 0 0 4px var(--gold), 8px 8px 0 4px rgba(0,0,0,.45); }
+  .portrait {
+    background: repeating-linear-gradient(0deg, #1a2350 0 8px, #172048 8px 16px);
+    border: 3px solid var(--line); padding: 8px 10px 0;
+  }
+  .portrait canvas { display: block; width: 130px; image-rendering: pixelated; }
+  .tag { display: inline-block; font-size: 8px; line-height: 1.6; padding: 3px 8px; background: var(--red); color: #fff; letter-spacing: 1px; border-bottom: 3px solid #7a1d2b; }
+  .card.side .tag { background: #3a6fd8; border-bottom-color: #1f3d80; }
+  .card h3 { font-size: 22px; margin: 14px 0 10px; }
+  .role { color: var(--muted); font-size: 9px; line-height: 1.9; margin-bottom: 12px; }
+  .wardrobe-title { font-size: 8px; color: var(--gold); margin: 2px 0 8px; }
+  .wardrobe { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+  .wardrobe button { font: inherit; font-size: 8px; line-height: 1.5; color: var(--ink); background: #0d1230; border: 2px solid #2a3470; padding: 5px 8px; cursor: pointer; }
+  .wardrobe button.on { border-color: var(--gold); background: #2a2440; color: var(--gold); }
+  .traits { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+  .traits span { font-size: 8px; line-height: 1.5; background: #0d1230; padding: 3px 7px; border: 2px solid #2a3470; }
+  .stat { display: grid; grid-template-columns: 100px 1fr; align-items: center; gap: 8px; font-size: 8px; margin: 8px 0; }
+  .bar { display: flex; gap: 3px; align-items: center; }
+  .bar i { width: 10px; height: 12px; background: #0d1230; border: 2px solid #05060f; }
+  .bar i.on { background: var(--gold); }
+  .bar.love i.on { background: var(--red); }
+  .inf { color: var(--red); margin-left: 6px; font-size: 8px; }
+  footer { text-align: center; color: #5c6496; margin-top: 50px; font-size: 9px; }
+
+  /* ===== ТЕЛЕФОН ===== */
+  .pad button { touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+  .cards { grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+  .touch-hint { display: none; }
+  @media (hover: none), (pointer: coarse) {
+    .hint { display: none; }
+    .touch-hint { display: block; text-align: center; color: var(--muted); font-size: 9px; margin: 16px 0 0; }
+  }
+  @media (max-width: 640px) {
+    header { padding: 22px 10px 14px; }
+    .kicker { font-size: 8px; }
+    .stage { padding: 0; }
+    .frame { border-width: 3px; box-shadow: 0 0 0 3px var(--gold), 0 0 0 5px var(--line); }
+    .dialog { position: static; margin: 12px 10px 0; font-size: 10px; min-height: 5.6em; }
+    .pad { gap: 8px; padding: 0 10px; }
+    .pad button { width: 64px; height: 58px; font-size: 18px; }
+    .pad button.wide { width: auto; height: 58px; }
+    .cards { padding: 0 10px; gap: 22px; }
+    .card { grid-template-columns: 1fr; justify-items: center; text-align: center; padding: 16px 12px; }
+    .card .traits, .card .wardrobe { justify-content: center; }
+    .stat { grid-template-columns: 90px auto; justify-content: center; text-align: left; }
+    .tag { font-size: 7px; }
+    .cards-title { font-size: 14px; margin-top: 40px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="kicker">★ глава 0 · знакомство с героями ★</div>
+  <h1><span id="nameGirl">Roma</span> &amp; <span style="color:var(--gold);text-shadow:4px 4px 0 #7a1d2b,8px 8px 0 var(--line)" id="nameBoy">Nurken</span></h1>
+  <div class="sub">❄ Saving Christmas ❄</div>
+</header>
+
+<section class="stage">
+  <div class="frame">
+    <canvas id="game"></canvas>
+    <div class="dialog" id="dialog">
+      <div class="who" id="who"></div>
+      <div class="txt" id="txt"></div>
+      <div class="next" id="nextArrow">▼</div>
+    </div>
+  </div>
+  <div class="hint">
+    <b>← →</b> идти &nbsp; <b>↑</b>/<b>пробел</b> прыжок &nbsp; <b>E</b> сердечки &nbsp; <b>H</b> шапки Санты &nbsp; <b>O</b>/<b>P</b> наряды &nbsp; <b>клик</b> по диалогу — дальше
+  </div>
+  <div class="touch-hint">◀ ▶ идти · ▲ прыжок · ♥ сердечки · тап по диалогу — дальше</div>
+  <div class="pad">
+    <button data-hold="left" aria-label="влево">◀</button>
+    <button data-hold="jump" aria-label="прыжок">▲</button>
+    <button data-hold="right" aria-label="вправо">▶</button>
+    <button data-tap="love" aria-label="сердечки">♥</button>
+    <button data-tap="hat" class="wide on" id="hatBtn">🎅 шапки</button>
+  </div>
+</section>
+
+<div class="cards-title">★ Главные герои ★</div>
+<section class="cards">
+  <article class="card main">
+    <div class="portrait"><canvas id="cardGirl"></canvas></div>
+    <div>
+      <span class="tag">♛ ГЛАВНАЯ ГЕРОИНЯ · ИГРАЕШЬ ЗА НЕЁ</span>
+      <h3 class="g-name">Roma</h3>
+      <div class="role">Ведёт всю историю. Её глазами ты увидишь, как спасают Рождество.</div>
+      <div class="traits">
+        <span>длинные тёмные волосы</span><span>пробор посередине</span><span>карамельные кончики</span><span>миндалевидные глаза</span>
+      </div>
+      <div class="wardrobe-title">Гардероб · клавиша O</div>
+      <div class="wardrobe" id="wardrobeGirl"></div>
+      <div class="stat">Милота <div class="bar" data-v="10"></div></div>
+      <div class="stat">Смелость <div class="bar" data-v="8"></div></div>
+      <div class="stat">Любовь <div class="bar love" data-v="10"></div></div>
+    </div>
+  </article>
+  <article class="card side">
+    <div class="portrait"><canvas id="cardBoy"></canvas></div>
+    <div>
+      <span class="tag">♥ НАПАРНИК · ВСЕГДА РЯДОМ</span>
+      <h3 class="b-name">Nurken</h3>
+      <div class="role">Ходит за ней по пятам, греет руки и помогает в каждом уровне.</div>
+      <div class="traits">
+        <span>пушистые тёмные волосы</span><span>чёлка до бровей</span><span>овальное лицо</span><span>высокий</span>
+      </div>
+      <div class="wardrobe-title">Гардероб · клавиша P</div>
+      <div class="wardrobe" id="wardrobeBoy"></div>
+      <div class="stat">Надёжность <div class="bar" data-v="10"></div></div>
+      <div class="stat">Обнимашки <div class="bar" data-v="10"></div></div>
+      <div class="stat">Любовь <div class="bar love" data-v="10"></div></div>
+    </div>
+  </article>
+</section>
+
+<footer>Istanbul · Haliç · зима · made with ♥</footer>
+
+<script src="js/sprites.js"></script>
+<script>
+(() => {
+  // ===== НАСТРОЙКИ =====
+  const CFG = { girl: 'Roma', boy: 'Nurken' };
+
+  document.getElementById('nameGirl').textContent = CFG.girl;
+  document.getElementById('nameBoy').textContent = CFG.boy;
+  document.querySelector('.g-name').textContent = CFG.girl;
+  document.querySelector('.b-name').textContent = CFG.boy;
+  document.querySelectorAll('.bar').forEach(b => {
+    const v = +b.dataset.v;
+    for (let i = 0; i < 10; i++) { const s = document.createElement('i'); if (i < v) s.className = 'on'; b.appendChild(s); }
+  });
+  document.querySelectorAll('.bar.love').forEach(b => { const s = document.createElement('span'); s.className = 'inf'; s.textContent = 'MAX ♥'; b.appendChild(s); });
+
+  // ===== СЦЕНА =====
+  const W = 256, H = 144, HORIZON = 84, RAIL = 104, GROUND_Y = 128, FEET = 136;
+  const cv = document.getElementById('game');
+  cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+
+  function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  const R = mulberry(2412);
+  const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
+  const pick = a => a[Math.floor(R() * a.length)];
+
+  function layer() { const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); return [c, x]; }
+
+  // --- фон: небо, луна, город, мечеть, вода ---
+  const [bg, b] = layer();
+  const px = (c, x, y, w = 1, h = 1) => { b.fillStyle = c; b.fillRect(x, y, w, h); };
+  function dither(y0, y1, cols) {
+    for (let y = y0; y < y1; y++) {
+      const t = (y - y0) / Math.max(1, (y1 - y0 - 1)) * (cols.length - 1);
+      const i = Math.floor(t), f = t - i;
+      for (let x = 0; x < W; x++) {
+        const c = (BAYER[y % 4][x % 4] + .5) / 16 < f ? cols[Math.min(i + 1, cols.length - 1)] : cols[i];
+        px(c, x, y);
+      }
+    }
+  }
+  dither(0, HORIZON, ['#05071a', '#080b22', '#0b102c', '#0f1637', '#141d44', '#1b2552', '#243060']);
+
+  // луна (полумесяц) + мягкое свечение
+  const MX = 210, MY = 20;
+  for (let dy = -14; dy <= 14; dy++) for (let dx = -14; dx <= 14; dx++) {
+    const d = Math.hypot(dx, dy);
+    if (d < 14 && d > 6 && (BAYER[(MY + dy) & 3][(MX + dx) & 3] / 16) < (1 - d / 14) * .55) px('#1f2a5c', MX + dx, MY + dy);
+  }
+  for (let dy = -6; dy <= 6; dy++) for (let dx = -6; dx <= 6; dx++) {
+    const in1 = dx * dx + dy * dy <= 36, in2 = (dx - 3) ** 2 + (dy + 2) ** 2 <= 28;
+    if (in1 && !in2) px(dx < -3 ? '#d8cfae' : '#f6edd3', MX + dx, MY + dy);
+  }
+
+  // город
+  const LIGHTS = ['#ffd27a', '#ffbe5c', '#fff0c4', '#ffe08a', '#ffd27a', '#9fd0ff'];
+  const reflections = [];
+  function building(x, top, w, base, col, lightP) {
+    for (let yy = top; yy < base; yy++) for (let xx = x; xx < x + w; xx++) {
+      px(col, xx, yy);
+      if (yy > top && R() < lightP) {
+        const c = pick(LIGHTS); px(c, xx, yy);
+        if (R() < .12) reflections.push({ x: xx, c, w: 1 + R() * 2, len: 8 + R() * 14 });
+      }
+    }
+  }
+  const hillBase = x => Math.round(68 + (x / 160) * 12);
+  // холм слева
+  for (let x = 0; x < 165; x++) for (let y = hillBase(x); y < HORIZON; y++) px('#0a0e25', x, y);
+  for (let x = 0; x < 165;) {
+    const w = 3 + Math.floor(R() * 5), h = 2 + Math.floor(R() * 6);
+    building(x, hillBase(x) - h, w, HORIZON, R() < .5 ? '#0b0f27' : '#0d1230', .2);
+    x += w;
+  }
+  // правый берег
+  for (let x = 165; x < W;) {
+    const w = 3 + Math.floor(R() * 6), h = 2 + Math.floor(R() * 5);
+    building(x, 80 - h, w, HORIZON, '#0b0f27', .22);
+    x += w;
+  }
+  // белое здание на набережной
+  for (let y = 74; y < 82; y++) for (let x = 92; x < 112; x++) px((x + y) % 3 === 0 ? '#aeb6c9' : '#dfe3ec', x, y);
+  for (let x = 93; x < 112; x += 3) { px('#6e7894', x, 76); px('#6e7894', x, 79); }
+  reflections.push({ x: 102, c: '#dfe3ec', w: 12, len: 18 });
+
+  // мечеть на холме, подсвеченная золотым
+  const mcx = 44, mb = 72;
+  const g = b.createRadialGradient(mcx, 62, 2, mcx, 62, 30);
+  g.addColorStop(0, 'rgba(255,200,110,.30)'); g.addColorStop(1, 'rgba(255,200,110,0)');
+  b.fillStyle = g; b.fillRect(mcx - 32, 30, 64, 50);
+  const MG = '#f3c56d', MS = '#c99545', MH = '#ffe9b5';
+  px(MG, mcx - 9, mb - 7, 19, 8); px(MS, mcx + 2, mb - 7, 8, 8);
+  for (let dx = -6; dx <= 6; dx++) { const hh = Math.round(Math.sqrt(36 - dx * dx)); px(dx < -1 ? MH : dx > 2 ? MS : MG, mcx + dx, mb - 7 - hh, 1, hh); }
+  px(MG, mcx, mb - 15, 1, 2);
+  for (const sx of [-7, 7]) for (let dx = -3; dx <= 3; dx++) { const hh = Math.round(Math.sqrt(9 - dx * dx)); px(dx < 0 ? MH : MS, mcx + sx + dx, mb - 7 - hh, 1, hh); }
+  for (const mx of [mcx - 12, mcx + 12]) { px(MG, mx, mb - 22, 1, 22); px(MH, mx - 1, mb - 16, 3, 1); px(MH, mx, mb - 24, 1, 2); }
+  for (let x = mcx - 7; x <= mcx + 7; x += 3) px('#8a5a26', x, mb - 4, 1, 2);
+  reflections.push({ x: mcx, c: MG, w: 18, len: 30 }, { x: mcx - 12, c: MH, w: 3, len: 16 }, { x: mcx + 12, c: MH, w: 3, len: 16 });
+
+  // мост справа + золотая постройка + красный огонёк
+  px('#121731', 168, 78, 88, 2);
+  for (let x = 170; x < W; x += 14) px('#0e1329', x, 80, 2, 4);
+  for (let x = 169; x < W; x += 5) { px('#ffd58a', x, 77); if (x % 10 === 4) reflections.push({ x, c: '#ffd58a', w: 2, len: 12 }); }
+  for (let y = 68; y < 78; y++) for (let x = 234; x < 252; x++) if (y < 70 || (x % 4 !== 0 || y < 72)) px(y < 70 ? '#ffcf6a' : '#e8a640', x, y);
+  px('#ffcf6a', 242, 64, 2, 4);
+  reflections.push({ x: 243, c: '#f0b54a', w: 14, len: 26 }, { x: 253, c: '#ff3a4a', w: 5, len: 30 });
+  px('#ff3a4a', 252, 76, 3, 3);
+  // огни набережной
+  for (let x = 0; x < W; x += 2) if (R() < .5) { const c = pick(LIGHTS); px(c, x, HORIZON - 1); if (R() < .2) reflections.push({ x, c, w: 1 + R() * 2, len: 10 + R() * 10 }); }
+  // вода
+  dither(HORIZON, GROUND_Y, ['#0d1838', '#0a1330', '#080f27', '#060b1d', '#040713']);
+
+  // --- перила и пол (перед водой, за героями) ---
+  const [rail, r] = layer();
+  const rp = (c, x, y, w = 1, h = 1) => { r.fillStyle = c; r.fillRect(x, y, w, h); };
+  const POSTS = []; for (let x = 18; x < W; x += 52) POSTS.push(x);
+  for (const x of POSTS) { rp('#b8bdc8', x, RAIL, 2, GROUND_Y - RAIL); rp('#6c7180', x + 2, RAIL, 1, GROUND_Y - RAIL); }
+  rp('#e2e5ec', 0, RAIL, W, 1); rp('#a5abb8', 0, RAIL + 1, W, 1); rp('#5d6272', 0, RAIL + 2, W, 1);
+  for (const y of [112, 119]) { rp('#9aa0ad', 0, y, W, 1); rp('#474c5c', 0, y + 1, W, 1); }
+  rp('#3c3f4c', 0, GROUND_Y - 3, W, 3);
+  for (let x = 0; x < W; x += 2) rp('#6b7080', x, GROUND_Y - 3, 1, 1);
+  rp('#4c4f5d', 0, GROUND_Y, W, 1); rp('#30323d', 0, GROUND_Y + 1, W, 1);
+  for (let y = GROUND_Y + 2; y < H; y++) rp('#22242d', 0, y, W, 1);
+  for (let y = GROUND_Y + 10; y < GROUND_Y + 15; y++) for (let x = 0; x < W; x++) if (x % 3 === 0 || y === GROUND_Y + 10) rp('#14151b', x, y);
+
+  // звёзды и снег
+  const stars = Array.from({ length: 55 }, () => ({ x: Math.floor(R() * W), y: Math.floor(R() * 60), p: R() * 6.28, s: .6 + R() * 2 }))
+    .filter(s => Math.hypot(s.x - MX, s.y - MY) > 12);
+  const flakes = Array.from({ length: 80 }, () => ({ x: R() * W, y: R() * H, v: 6 + R() * 12, a: R() * 6.28, big: R() < .18 }));
+
+  // ===== ГЕРОИ =====
+  const makeChar = (name, x) => ({ name, x, y: 0, vy: 0, moving: false, walkT: 0, nextBlink: 1 + Math.random() * 3, blinkT: 0, jumpAt: 0, jumped: false });
+  const girl = makeChar('roma', 132);
+  const boy = makeChar('nurken', 115);
+  let hats = true, idleT = 0, heartT = 0, time = 0;
+  const hearts = [];
+  const keys = {};
+
+  function spawnHeart(x, y, burst) {
+    hearts.push({ x, y, vx: burst ? (Math.random() - .5) * 30 : (Math.random() - .5) * 6, vy: -(burst ? 18 + Math.random() * 14 : 10), life: 0, max: burst ? 1.4 : 2 });
+  }
+  function love() {
+    const mx = (girl.x + boy.x) / 2 + 11;
+    for (let i = 0; i < 7; i++) spawnHeart(mx, FEET - 46, true);
+  }
+  // гардероб: у каждого героя свой набор нарядов
+  const outfit = {};
+  const wardrobes = { roma: 'wardrobeGirl', nurken: 'wardrobeBoy' };
+  function setOutfit(name, id) {
+    outfit[name] = id;
+    document.getElementById(wardrobes[name]).querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.id === id));
+  }
+  for (const name in wardrobes) {
+    const list = Pixel.outfits(name), box = document.getElementById(wardrobes[name]);
+    list.forEach(o => {
+      const b = document.createElement('button'); b.textContent = o.label; b.dataset.id = o.id;
+      b.onclick = () => setOutfit(name, o.id); box.appendChild(b);
+    });
+    setOutfit(name, list[0].id);
+  }
+  function nextOutfit(name) {
+    const list = Pixel.outfits(name), i = list.findIndex(o => o.id === outfit[name]);
+    setOutfit(name, list[(i + 1) % list.length].id);
+  }
+  function toggleHat() { hats = !hats; document.getElementById('hatBtn').classList.toggle('on', hats); }
+
+  function blinkUpdate(c, dt) {
+    c.nextBlink -= dt;
+    if (c.nextBlink <= 0) { c.blinkT = .13; c.nextBlink = 2 + Math.random() * 3.5; }
+    if (c.blinkT > 0) c.blinkT -= dt;
+  }
+  function physics(c, dt) {
+    c.vy += 300 * dt; c.y += c.vy * dt;
+    if (c.y >= 0) { c.y = 0; c.vy = 0; }
+  }
+
+  function update(dt) {
+    time += dt;
+    const ax = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+    girl.moving = ax !== 0;
+    girl.x = Math.max(4, Math.min(W - 30, girl.x + ax * 40 * dt));
+    if (girl.moving) girl.walkT += dt;
+    if (keys.jump && girl.y === 0 && !girl.jumped) { girl.vy = -95; girl.jumped = true; boy.jumpAt = time + .2; }
+    if (!keys.jump) girl.jumped = false;
+
+    // парень следует за ней
+    const side = boy.x < girl.x ? -1 : 1;
+    const diff = girl.x + side * 17 - boy.x;
+    if (Math.abs(diff) > 1.5) { boy.x += Math.sign(diff) * Math.min(Math.abs(diff), 42 * dt); boy.moving = true; boy.walkT += dt; }
+    else boy.moving = false;
+    if (boy.jumpAt && time >= boy.jumpAt && boy.y === 0) { boy.vy = -85; boy.jumpAt = 0; }
+
+    physics(girl, dt); physics(boy, dt);
+    blinkUpdate(girl, dt); blinkUpdate(boy, dt);
+
+    const close = Math.abs(girl.x - boy.x) < 20;
+    if (!girl.moving && !boy.moving && girl.y === 0 && boy.y === 0 && close) idleT += dt; else idleT = 0;
+    if (idleT > 1.6) { heartT -= dt; if (heartT <= 0) { spawnHeart((girl.x + boy.x) / 2 + 11, FEET - 50, false); heartT = 1.6; } }
+
+    for (const h of hearts) { h.life += dt; h.x += h.vx * dt; h.y += h.vy * dt; h.vx *= .97; }
+    for (let i = hearts.length - 1; i >= 0; i--) if (hearts[i].life > hearts[i].max) hearts.splice(i, 1);
+
+    for (const f of flakes) {
+      f.y += f.v * dt; f.a += dt; f.x += Math.sin(f.a) * 6 * dt;
+      if (f.y > H) { f.y = -2; f.x = Math.random() * W; }
+    }
+  }
+
+  function charOpts(c, other, leaning) {
+    const step = c.y < 0 ? 1 : (c.moving ? (Math.floor(c.walkT * 8) % 2) + 1 : 0);
+    const bob = (!c.moving && c.y === 0) ? Math.floor(time * 1.4 + (c === girl ? .5 : 0)) % 2 : 0;
+    return { blink: c.blinkT > 0, step, bob, lean: leaning ? Math.sign(other.x - c.x) : 0, hat: hats, outfit: outfit[c.name] };
+  }
+
+  function drawChar(c, other, leaning) {
+    const s = Pixel.getSprite(c.name, charOpts(c, other, leaning));
+    const x = Math.round(c.x) - 1, y = FEET - s.feetRow + Math.round(c.y);
+    // тень
+    ctx.globalAlpha = .35 * (1 + c.y / 60); ctx.fillStyle = '#000';
+    ctx.fillRect(Math.round(c.x) + 3, FEET + 1, 16, 1); ctx.fillRect(Math.round(c.x) + 5, FEET + 2, 12, 1);
+    ctx.globalAlpha = 1;
+    ctx.drawImage(s, x, y);
+  }
+
+  const BULBS = ['#ff4d5e', '#ffd25a', '#5cff9b', '#5cc8ff', '#ff8ad8'];
+  function render() {
+    ctx.drawImage(bg, 0, 0);
+    // звёзды
+    for (const s of stars) {
+      const v = Math.sin(time * s.s + s.p);
+      ctx.fillStyle = v > .6 ? '#ffffff' : v > -.2 ? '#9fb0e0' : '#3c4a80';
+      ctx.fillRect(s.x, s.y, 1, 1);
+    }
+    // отражения в воде
+    for (let y = HORIZON + 1; y < GROUND_Y; y += 2) {
+      const dist = y - HORIZON;
+      for (const rf of reflections) {
+        if (dist > rf.len) continue;
+        const wv = rf.w * (.55 + .45 * Math.sin(time * 2.6 + y * .9 + rf.x)) + 1;
+        const off = Math.round(Math.sin(time * 1.4 + y * .45 + rf.x * .3) * 1.5);
+        ctx.globalAlpha = (1 - dist / rf.len) * .8;
+        ctx.fillStyle = rf.c;
+        ctx.fillRect(Math.round(rf.x + off - wv / 2), y, Math.round(wv), 1);
+      }
+    }
+    ctx.globalAlpha = 1;
+    ctx.drawImage(rail, 0, 0);
+
+    // гирлянда на перилах
+    for (let x = 0; x < W; x++) {
+      const k = ((x - 18) % 52 + 52) % 52;
+      const y = RAIL + Math.round(4 * Math.sin(Math.PI * k / 52));
+      ctx.fillStyle = '#1d3a2b'; ctx.fillRect(x, y, 1, 1);
+      if (x % 6 === 3) {
+        const i = (x / 6) | 0;
+        const on = (Math.floor(time * 2.2) + i) % 3 !== 0;
+        const c = BULBS[i % BULBS.length];
+        if (on) { ctx.globalAlpha = .3; ctx.fillStyle = c; ctx.fillRect(x - 1, y, 3, 3); ctx.globalAlpha = 1; }
+        ctx.fillStyle = on ? c : '#2a2f40'; ctx.fillRect(x, y + 1, 1, 1);
+      }
+    }
+
+    // герои (кто левее — рисуется первым)
+    const leaning = idleT > 1.2;
+    const pair = [[girl, boy], [boy, girl]].sort((a, b2) => a[0].x - b2[0].x);
+    for (const [c, o] of pair) drawChar(c, o, leaning);
+
+    // сердечки
+    const hc = Pixel.getHeart();
+    for (const h of hearts) {
+      ctx.globalAlpha = Math.max(0, 1 - h.life / h.max);
+      ctx.drawImage(hc, Math.round(h.x), Math.round(h.y));
+    }
+    ctx.globalAlpha = 1;
+
+    // снег
+    for (const f of flakes) {
+      ctx.fillStyle = f.big ? '#ffffff' : '#cfd8f5';
+      ctx.fillRect(Math.round(f.x), Math.round(f.y), f.big ? 2 : 1, f.big ? 2 : 1);
+    }
+  }
+
+  // ===== КАРТОЧКИ ГЕРОЕВ =====
+  const cards = [
+    { cv: document.getElementById('cardGirl'), c: makeChar('roma', 0) },
+    { cv: document.getElementById('cardBoy'), c: makeChar('nurken', 0) }
+  ];
+  const CW = Pixel.WIDTH, CARD_H = Pixel.getSprite('nurken', { hat: true }).height + 1;
+  for (const k of cards) {
+    k.cv.width = CW; k.cv.height = CARD_H;
+    k.ctx = k.cv.getContext('2d'); k.ctx.imageSmoothingEnabled = false;
+    k.cv.style.height = (130 / CW * CARD_H) + 'px';
+  }
+  function renderCards(dt) {
+    cards.forEach((k, i) => {
+      blinkUpdate(k.c, dt);
+      const s = Pixel.getSprite(k.c.name, { blink: k.c.blinkT > 0, bob: Math.floor(time * 1.4 + i * .5) % 2, hat: hats, outfit: outfit[k.c.name] });
+      k.ctx.clearRect(0, 0, CW, CARD_H);
+      k.ctx.drawImage(s, 0, CARD_H - 1 - s.feetRow);
+    });
+  }
+
+  // ===== ДИАЛОГ (от лица девушки) =====
+  const G = CFG.girl, B = CFG.boy;
+  const LINES = [
+    { who: G, t: 'Стамбул. Зима. Мост над Золотым Рогом… и мы.' },
+    { who: G, t: `${B}, смотри — снег пошёл! ❄` },
+    { who: B, t: 'Красиво. Почти как ты.', boy: true },
+    { who: G, t: 'Подожди… огоньки мигают как-то странно. Кажется, Рождество в опасности!' },
+    { who: G, t: 'Ладно. Сначала обнимашки — потом спасаем Рождество ♥' }
+  ];
+  let li = 0, shown = 0;
+  const whoEl = document.getElementById('who'), txtEl = document.getElementById('txt'), nextEl = document.getElementById('nextArrow');
+  function setLine() { const L = LINES[li]; whoEl.textContent = L.who; whoEl.className = 'who' + (L.boy ? ' boy' : ''); shown = 0; }
+  function advance() {
+    const L = LINES[li];
+    if (shown < L.t.length) { shown = L.t.length; return; }
+    if (li < LINES.length - 1) { li++; setLine(); }
+  }
+  document.getElementById('dialog').addEventListener('click', advance);
+  setLine();
+  function dialogUpdate(dt) {
+    const L = LINES[li];
+    if (shown < L.t.length) shown = Math.min(L.t.length, shown + dt * 34);
+    txtEl.textContent = L.t.slice(0, Math.floor(shown));
+    nextEl.style.visibility = (shown >= L.t.length && li < LINES.length - 1) ? 'visible' : 'hidden';
+  }
+
+  // ===== УПРАВЛЕНИЕ =====
+  const KEYMAP = { ArrowLeft: 'left', a: 'left', A: 'left', 'ф': 'left', ArrowRight: 'right', d: 'right', D: 'right', 'в': 'right', ArrowUp: 'jump', w: 'jump', W: 'jump', ' ': 'jump', 'ц': 'jump' };
+  addEventListener('keydown', e => {
+    if (KEYMAP[e.key]) { keys[KEYMAP[e.key]] = true; e.preventDefault(); }
+    const k = e.key.toLowerCase();
+    if (!e.repeat && (k === 'h' || k === 'р')) toggleHat();
+    if (!e.repeat && (k === 'o' || k === 'щ')) nextOutfit('roma');
+    if (!e.repeat && (k === 'p' || k === 'з')) nextOutfit('nurken');
+    if (!e.repeat && (k === 'e' || k === 'у')) love();
+    if (e.key === 'Enter') advance();
+  });
+  addEventListener('keyup', e => { if (KEYMAP[e.key]) keys[KEYMAP[e.key]] = false; });
+  document.querySelectorAll('[data-hold]').forEach(btn => {
+    const k = btn.dataset.hold;
+    btn.addEventListener('pointerdown', e => { keys[k] = true; btn.setPointerCapture(e.pointerId); });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => btn.addEventListener(ev, () => keys[k] = false));
+  });
+  document.querySelector('[data-tap="love"]').addEventListener('click', love);
+  document.querySelector('[data-tap="hat"]').addEventListener('click', toggleHat);
+
+  // ===== ЦИКЛ =====
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(.05, (now - last) / 1000); last = now;
+    update(dt); render(); renderCards(dt); dialogUpdate(dt);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

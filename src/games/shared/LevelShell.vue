@@ -1,0 +1,78 @@
+<script setup>
+// Карточки уровней поверх игры: интро, победа, неудача, финал, меню переигровки. Логика — useLevels.js.
+import StarsRow from '../../components/StarsRow.vue';
+const props = defineProps({
+  g: Object,             // из useLevels
+  title: String,         // «Гирлянда»
+  date: String,          // «21 декабря»
+  clearText: String,     // текст на «Ура!» (необязательно)
+  failText: String,
+  doneText: String
+});
+const emit = defineEmits(['win']);
+</script>
+
+<template>
+  <Transition name="fade">
+    <div v-if="g.ui.phase !== 'play'" class="card" @pointerdown.stop>
+      <template v-if="g.ui.phase === 'intro'">
+        <div class="k">Уровень {{ g.ui.level + 1 }}/{{ g.levels.length }} <StarsRow v-if="g.save.stars[g.ui.level]" :n="g.save.stars[g.ui.level]" /></div>
+        <div class="h">{{ g.L().name }}</div>
+        <p v-if="!g.replay && !g.ui.single && g.ui.level > 0 && g.ui.level === g.save.reached" class="cont">Продолжаем с того места, где ты остановилась <PixIcon n="spark" /></p>
+        <p><PixText :t="g.L().text" /></p>
+        <button class="btn gold" @click="g.start()">Поехали <PixIcon n="spark" /></button>
+        <button v-if="g.replay" class="btn link" @click="g.toMenu()"><PixIcon n="left" /> к уровням</button>
+      </template>
+      <template v-else-if="g.ui.phase === 'clear'">
+        <div class="h">Ура! <PixIcon n="spark" /></div>
+        <div class="stars"><StarsRow :n="g.ui.stars" /></div>
+        <p><PixText :t="clearText || 'Отлично!'" /></p>
+        <button class="btn gold" @click="g.next()">{{ g.ui.single ? 'К уровням' : g.ui.level < g.levels.length - 1 ? 'Дальше' : g.replay ? 'Финиш' : 'Забрать подарок' }} <PixIcon n="right" /></button>
+        <button v-if="g.ui.stars < 3" class="btn link" @click="g.ui.phase = 'intro'"><PixIcon n="retry" /> переиграть на 3 звезды</button>
+      </template>
+      <template v-else-if="g.ui.phase === 'fail'">
+        <div class="h">Почти!</div>
+        <p><PixText :t="failText || 'Попробуем ещё?'" /></p>
+        <button class="btn gold" @click="g.start()">Ещё раз <PixIcon n="retry" /></button>
+        <button v-if="g.replay" class="btn link" @click="g.toMenu()"><PixIcon n="left" /> к уровням</button>
+      </template>
+      <template v-else-if="g.ui.phase === 'done'">
+        <div class="h">{{ title }} <PixIcon n="spark" /></div>
+        <p v-if="!g.replay"><PixText :t="doneText || 'Дверка пройдена. Тебя ждёт подарок.'" /></p>
+        <p v-else>Снова все уровни! <StarsRow :n="1" :of="1" /> {{ g.totalStars.value }}/{{ g.levels.length * 3 }}</p>
+        <button v-if="!g.replay" class="btn gold" @click="emit('win')">Открыть коробочку <PixIcon n="gift" /></button>
+        <button v-else class="btn gold" @click="g.toMenu()">К уровням <PixIcon n="right" /></button>
+      </template>
+      <template v-else-if="g.ui.phase === 'menu'">
+        <div class="k">{{ date }} · <StarsRow :n="1" :of="1" /> {{ g.totalStars.value }}/{{ g.levels.length * 3 }}</div>
+        <div class="h">{{ title }}</div>
+        <div class="levels">
+          <button v-for="(lv, i) in g.levels" :key="i" class="lvl" @click="g.pick(i)">
+            <span>{{ i + 1 }}. {{ lv.name }}</span><StarsRow :n="g.save.stars[i] || 0" />
+          </button>
+        </div>
+        <button class="btn gold" @click="g.playAll()">Пройти всё заново <PixIcon n="spark" /></button>
+        <button class="btn link" @click="emit('win')">перечитать записку <PixIcon n="gift" /></button>
+      </template>
+    </div>
+  </Transition>
+</template>
+
+<style scoped>
+.card {
+  position: absolute; left: 8%; right: 8%; top: 28%; padding: calc(var(--p) * 7) calc(var(--p) * 6); text-align: center; z-index: 3;
+  background: rgba(10, 8, 30, .94); border: var(--p) solid #f2c46b; box-shadow: 0 0 0 var(--p) #05030c, 0 0 calc(var(--p) * 10) rgba(242, 196, 107, .25);
+}
+.k { font-size: calc(var(--p) * 3.2); color: #a9b0d6; margin-bottom: calc(var(--p) * 3); }
+.k .stars-row { font-size: calc(var(--p) * 4); }
+.h { font-size: calc(var(--p) * 6); color: #fff0b0; margin-bottom: calc(var(--p) * 4); text-shadow: 0 var(--p) 0 #8a5a1c; }
+p { font-size: calc(var(--p) * 3.6); line-height: 1.7; color: #dcd6ff; margin: 0 0 calc(var(--p) * 6); }
+.btn { font-size: calc(var(--p) * 4); }
+.btn.link { display: block; margin: calc(var(--p) * 1) auto 0; background: none; border: none; box-shadow: none; color: #cfc2ff; font-size: calc(var(--p) * 3.2); padding: calc(var(--p) * 1.5); }
+.stars { font-size: calc(var(--p) * 9); margin: calc(var(--p) * 1) 0 calc(var(--p) * 2); }
+.cont { color: #f2c46b; }
+.levels { display: flex; flex-direction: column; gap: calc(var(--p) * 1.5); margin: calc(var(--p) * 3) 0; }
+.lvl { font: inherit; font-size: calc(var(--p) * 3.4); display: flex; justify-content: space-between; gap: calc(var(--p) * 2); align-items: center;
+  padding: calc(var(--p) * 2) calc(var(--p) * 2.5); background: #1e1440; color: #efe6ff; border: calc(var(--p) * 0.6) solid #4a3a80; cursor: pointer; text-align: left; }
+.lvl .stars-row { font-size: calc(var(--p) * 4.4); flex: none; }
+</style>
