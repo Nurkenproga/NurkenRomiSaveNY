@@ -14,6 +14,7 @@ import MemoryGame from './games/MemoryGame.vue';
 import PuzzleGame from './games/PuzzleGame.vue';
 import CookieGame from './games/CookieGame.vue';
 import QuizGame from './games/QuizGame.vue';
+import SnowballGame from './games/SnowballGame.vue';
 import { setLook } from './pixel/walker.js';
 import { OUTFITS } from './data/outfits.js';
 
@@ -21,7 +22,7 @@ import { OUTFITS } from './data/outfits.js';
 { const o = OUTFITS.roma.find(x => x.id === store.look.roma); if (o && (!o.secret || store.secrets.has(o.secret))) setLook('roma', o.id); }
 
 // мини-игры по номеру дня (см. GAMES.md)
-const GAMES = { 1: SnowGame, 2: GarlandGame, 3: MemoryGame, 4: BridgeGame, 5: PuzzleGame, 6: CookieGame, 7: QuizGame };
+const GAMES = { 1: SnowGame, 2: GarlandGame, 3: MemoryGame, 4: BridgeGame, 5: PuzzleGame, 6: CookieGame, 7: QuizGame, 8: SnowballGame };
 
 // заставка показывается всегда; комикс — только в первый раз
 const jump = new URLSearchParams(location.search).get('screen'); // ?dev&screen=room|comic — для теста

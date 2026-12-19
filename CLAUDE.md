@@ -13,7 +13,7 @@
 - Музыка: `src/audio/music.js` — 8-бит новогодние мелодии из общественного достояния кодом (Web Audio, без mp3/чужих записей), включается с первого тапа; кнопка «музыка/тихо» в комнате, `store.music`.
 
 ## Деплой
-Vercel (план: GitHub → Vercel): Framework Vite, build `npm run build`, output `dist`. `dist/` в .gitignore.
+Репозиторий: github.com/Nurkenproga/NurkenRomiSaveNY (ветка main). Vercel (GitHub → Vercel): Framework Vite, build `npm run build`, output `dist`. `dist/` в .gitignore.
 
 ## Стек
 Vue 3 + Vite (`base: './'` под GitHub Pages). Графика — Canvas 2D в низком разрешении, масштаб через `image-rendering: pixelated`. Шрифт Press Start 2P (Pixelify Sans ломает кириллицу).
@@ -32,7 +32,7 @@ Vue 3 + Vite (`base: './'` под GitHub Pages). Графика — Canvas 2D в
 - Тест по датам: `?dev&now=2026-12-25` (или `…T09:00`) — `nowMs()`/`isUnlocked()` в `days.js`.
 - `src/data/days.js` — 22 дня, игрушки, апгрейды комнаты; `src/store.js` — прогресс в localStorage.
 - `prototype/` — старый прототип: сцена Стамбульского моста (горизонтальная; игра 23.12 — `games/BridgeGame.vue` со своей портретной сценой).
-- Готовые игры: 1 `SnowGame`, 2 `GarlandGame`, 3 `MemoryGame`, 4 `BridgeGame`, 5 `PuzzleGame` (пятнашки из фото Ромы `src/assets/puzzle/r1..r5.jpg`, оригиналы — `tools/refs/puzzle_src/`; через 40 с — «собрать за меня» на 1★), 6 `CookieGame` (духовка: ползунок в зелёную зону → глазурь пальцем по точкам; финал — R♥N на сердце), 7 `QuizGame` (вопросы — `src/data/quiz.js`, первый вариант правильный). Дни без игры открывают сразу коробочку. Мемори: карточки `src/assets/memory/cards/m1..m10.jpg` (360px, кроп вручную), подписи — `src/data/memory.js`; оригиналы фото — `tools/refs/memory_src/` (не публикуются). Записки на все 22 дня — `src/data/notes.js` (✎ = черновики, Нуркен правит; не только про встречу — просто тёплые слова). Пиксельные иконки вместо ✦♥◂▸ — `<PixIcon n=…>` / `<PixText :t=…>` (глобальные).
+- Готовые игры: 1 `SnowGame`, 2 `GarlandGame`, 3 `MemoryGame`, 4 `BridgeGame`, 5 `PuzzleGame` (пятнашки из фото Ромы `src/assets/puzzle/r1..r5.jpg`, оригиналы — `tools/refs/puzzle_src/`; через 40 с — «собрать за меня» на 1★), 6 `CookieGame` (духовка: ползунок в зелёную зону → глазурь пальцем по точкам; финал — R♥N на сердце), 7 `QuizGame` (вопросы — `src/data/quiz.js`, первый вариант правильный), 8 `SnowballGame` (снежки по снеговикам из сугробов, Нуркена не трогать). Дни без игры открывают сразу коробочку. Мемори: карточки `src/assets/memory/cards/m1..m10.jpg` (360px, кроп вручную), подписи — `src/data/memory.js`; оригиналы фото — `tools/refs/memory_src/` (не публикуются). Записки на все 22 дня — `src/data/notes.js` (✎ = черновики, Нуркен правит; не только про встречу — просто тёплые слова). Пиксельные иконки вместо ✦♥◂▸ — `<PixIcon n=…>` / `<PixText :t=…>` (глобальные).
 
 ## Внешность героев (важно для Нуркена)
 - **Нуркен:** на голову выше Ромы, худой. Вытянутый овал, острый подбородок, прямой нос, светлая кожа, узкие миндалевидные глаза (часто спокойные, «сонные»). Волосы почти чёрные, средней длины: сверху объём, чёлка мягко падает на лоб (пробор-шторка), по бокам короче.
