@@ -28,7 +28,9 @@ export const COUPON = {
 // ---- логика ----
 export const totalStars = () => Object.values(store.games).reduce((a, s) => a + (s.stars || []).reduce((b, x) => b + (x || 0), 0), 0);
 // игра дня пройдена идеально: все её уровни на 3 звезды
-export const isPerfect = day => { const s = store.games[day]; return !!s && s.n > 0 && s.stars.length >= s.n && s.stars.slice(0, s.n).every(x => x === 3); };
+// число уровней — запасное, для сохранений, сделанных до того, как игры начали его записывать
+const LEVEL_N = { 1: 5, 2: 5, 3: 4, 4: 5, 5: 5, 6: 5, 7: 3, 8: 5 };
+export const isPerfect = day => { const s = store.games[day], n = s?.n || LEVEL_N[day]; return !!s && n > 0 && s.stars.length >= n && s.stars.slice(0, n).every(x => x === 3); };
 export const perfectCount = () => Object.keys(store.games).filter(d => isPerfect(+d)).length;
 export const unlocked = id => { const m = MILESTONES.find(x => x.id === id); return !!m && totalStars() >= m.stars; };
 // купон: все существующие игры идеальны и пройдены все 22 дня
