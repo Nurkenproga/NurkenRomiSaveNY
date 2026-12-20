@@ -48,7 +48,7 @@ if (store.dev) window.__memory = { g, cards, hud, tap };
 
 function stars() {
   const r = hud.moves / hud.pairs;
-  return r <= 1.6 ? 3 : r <= 2.3 ? 2 : 1;
+  return r <= 1.5 ? 3 : r <= 2.1 ? 2 : 1;
 }
 function tap(c) {
   if (g.ui.phase !== 'play' || lock || c.up || c.done || big.value) return;
@@ -122,7 +122,7 @@ onBeforeUnmount(() => { timers.forEach(clearTimeout); if (window.__memory) delet
     </Transition>
 
     <button class="x" @click="emit('exit')"><PixIcon n="close" /></button>
-    <LevelShell :g="g" title="Мемори" date="22 декабря"
+    <LevelShell :g="g" three="почти без промахов" title="Мемори" date="22 декабря"
       :clear-text="`Все пары найдены за ${hud.moves} ходов!`"
       done-text="Все наши фотки собраны. Дверка 22 декабря пройдена."
       @win="emit('win')" />

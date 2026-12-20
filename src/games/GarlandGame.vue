@@ -93,8 +93,8 @@ const g = useLevels(2, LEVELS, { reset: build });
 if (store.dev) window.__garland = { g, get grid() { return grid; }, hud, flow, cur, rot };
 
 function stars() {
-  if (hud.moves <= par + 3 && !hud.usedHint) return 3;
-  if (hud.moves <= Math.ceil(par * 1.6) + 6) return 2;
+  if (hud.moves <= par + 1 && !hud.usedHint) return 3;
+  if (hud.moves <= Math.ceil(par * 1.4) + 4) return 2;
   return 1;
 }
 function hint() {
@@ -212,7 +212,7 @@ onBeforeUnmount(() => { if (window.__garland) delete window.__garland; });
     </div>
     <button v-if="g.ui.phase === 'play'" class="hint" :disabled="!hud.hints" @pointerdown.stop @click="hint">подсказка ×{{ hud.hints }}</button>
     <button class="x" @pointerdown.stop @click="emit('exit')"><PixIcon n="close" /></button>
-    <LevelShell :g="g" title="Гирлянда" date="21 декабря"
+    <LevelShell :g="g" three="почти без лишних поворотов и без подсказки" title="Гирлянда" date="21 декабря"
       :clear-text="g.ui.level === 4 ? 'Сердце горит — как я, когда думаю о тебе ♥' : `Ходов: ${hud.moves}. Гирлянда горит!`"
       done-text="Все гирлянды горят! Дверка 21 декабря пройдена."
       @win="emit('win')" />

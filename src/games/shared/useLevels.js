@@ -11,7 +11,7 @@ export function useLevels(day, levels, { reset = () => {} } = {}) {
   const ui = reactive({ phase: replay ? 'menu' : 'intro', level: replay ? 0 : Math.min(save.reached, last), single: false, stars: 0 });
   const L = () => levels[ui.level];
   const g = {
-    ui, save, replay, levels, L,
+    day, ui, save, replay, levels, L,
     totalStars: computed(() => save.stars.reduce((a, b) => a + (b || 0), 0)),
     start() { if (ui.phase === 'play') return; reset(); ui.phase = 'play'; },
     clear(stars = 3) {

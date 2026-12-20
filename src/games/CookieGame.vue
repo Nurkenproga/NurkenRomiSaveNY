@@ -110,7 +110,7 @@ function tapOven() {
   if (hud.stage !== 'oven' || msgT > 0) return;
   hud.tries++;
   const d = Math.abs(heat - zone);
-  if (d <= .06) { perfect = true; hud.msg = 'Идеально!'; }
+  if (d <= .04) { perfect = true; hud.msg = 'Идеально!'; }
   else if (d <= .15) { hud.msg = 'Неплохо!'; }
   else { hud.msg = heat < zone ? 'Сыровато… ещё раз' : 'Подгорело… ещё раз'; msgT = 1.3; return; }
   baked = heat; msgT = 1.1;
@@ -151,7 +151,7 @@ function move(e) {
 function up() { drawing = false; }
 function finish() {
   hud.stage = 'done'; doneT = 0;
-  const neat = total === 0 || mess / total < .3;
+  const neat = total === 0 || mess / total < .2;
   const stars = 1 + (perfect ? 1 : 0) + (neat ? 1 : 0);
   hud.msg = neat ? 'Какая красота!' : 'Вкусно, хоть и неровно :)';
   winT = setTimeout(() => g.clear(stars), 1500);
@@ -293,7 +293,7 @@ onBeforeUnmount(() => { clearTimeout(winT); if (window.__cookie?.g === g) delete
     <Transition name="fade"><div v-if="g.ui.phase === 'play' && hud.msg" class="msg"><PixText :t="hud.msg" /></div></Transition>
 
     <button class="x" @pointerdown.stop @click="emit('exit')"><PixIcon n="close" /></button>
-    <LevelShell :g="g" title="Печенье" date="25 декабря"
+    <LevelShell :g="g" three="духовка точно в центр + ровная глазурь" title="Печенье" date="25 декабря"
       clear-text="Печенье готово! Пахнет корицей и Новым годом ♥"
       done-text="Целая тарелка печенья. Дверка 25 декабря пройдена."
       @win="emit('win')" />

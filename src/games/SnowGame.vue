@@ -4,6 +4,7 @@
 import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue';
 import PixelStage from '../components/PixelStage.vue';
 import StarsRow from '../components/StarsRow.vue';
+import StoryCard from '../components/StoryCard.vue';
 import { createStreet, drawCat, lampLight, W, H, GROUND, LAMPS, CAT, HOUSES } from './snow/street.js';
 import { drawHero } from '../pixel/walker.js';
 import { px, glow, makeCanvas, makeSnow, drawSnow } from '../pixel/util.js';
@@ -38,6 +39,7 @@ save.n = LEVELS.length;
 const replay = store.done.has(1);           // уже проходила — показываем меню уровней
 const ui = reactive({ phase: replay ? 'menu' : 'intro', level: replay ? 0 : Math.min(save.reached, 4), single: false, stars: 0, caught: 0, left: 0, hearts: 3, got: 0, combo: 0, toast: '', windDir: 0 });
 const L = () => LEVELS[ui.level];
+const story = ref(!replay && save.reached === 0);
 
 let roma, items, piles, spawnT, letterT, flash, t0;
 function resetLevel() {
@@ -52,7 +54,8 @@ if (store.dev) window.__snow = { ui, get items() { return items; }, get roma() {
 function startLevel() { if (ui.phase === 'play') return; resetLevel(); ui.phase = 'play'; }
 function clearLevel() {
   ui.phase = 'clear';
-  ui.stars = ui.hearts;                                     // ★ = сколько сердечек осталось
+  // ★ = сердечки; на 3★ нужно ещё и успеть: осталось ≥ 30% времени
+  ui.stars = Math.max(1, ui.hearts - (ui.left < L().time * 0.3 ? 1 : 0));
   save.stars[ui.level] = Math.max(save.stars[ui.level] || 0, ui.stars);
   save.reached = Math.max(save.reached, ui.level + 1);      // прогресс сохраняется после каждого уровня
 }
@@ -232,13 +235,15 @@ const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2,
     </div>
     <button class="x" @click.stop="emit('exit')"><PixIcon n="close" /></button>
 
+    <StoryCard v-if="story" :day="1" @done="story = false" />
     <Transition name="fade">
-      <div v-if="ui.phase !== 'play'" class="card" @pointerdown.stop>
+      <div v-if="ui.phase !== 'play' && !story" class="card" @pointerdown.stop>
         <template v-if="ui.phase === 'intro'">
           <div class="k">Уровень {{ ui.level + 1 }} <StarsRow v-if="save.stars[ui.level]" :n="save.stars[ui.level]" class="st" /></div>
           <div class="h">{{ L().name }}</div>
           <p v-if="!replay && !ui.single && ui.level > 0 && ui.level === save.reached" class="cont">Продолжаем с того места, где ты остановилась <PixIcon n="spark" /></p>
           <p><PixText :t="L().text" /></p>
+          <p class="three"><StarsRow :n="3" :of="3" /> без потерь и с запасом времени</p>
           <button class="btn gold" @click="startLevel">Поехали <PixIcon n="spark" /></button>
           <button v-if="replay" class="btn link" @click="toMenu"><PixIcon n="left" /> к уровням</button>
         </template>
@@ -281,6 +286,7 @@ const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2,
 </template>
 
 <style scoped>
+.card p.three { color: #f2c46b; font-size: calc(var(--p) * 3); line-height: 1.6; margin-top: calc(var(--p) * -3); display: flex; gap: .5em; align-items: center; justify-content: center; flex-wrap: wrap; }
 .game { container-type: inline-size; --p: calc(100cqw / 162); touch-action: none; }
 .hud { position: absolute; top: calc(var(--p) * 3); left: calc(var(--p) * 4); right: calc(var(--p) * 14); pointer-events: none; font-size: calc(var(--p) * 4); text-shadow: 0 var(--p) 0 #05030c; }
 .row { display: flex; align-items: center; gap: calc(var(--p) * 4); }

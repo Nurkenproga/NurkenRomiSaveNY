@@ -1,25 +1,32 @@
 <script setup>
 // Карточки уровней поверх игры: интро, победа, неудача, финал, меню переигровки. Логика — useLevels.js.
+import { ref } from 'vue';
 import StarsRow from '../../components/StarsRow.vue';
+import StoryCard from '../../components/StoryCard.vue';
 const props = defineProps({
   g: Object,             // из useLevels
   title: String,         // «Гирлянда»
   date: String,          // «21 декабря»
   clearText: String,     // текст на «Ура!» (необязательно)
   failText: String,
-  doneText: String
+  doneText: String,
+  three: String          // за что дают 3 звезды (показывается в карточке уровня)
 });
+// история дня — только при самом первом запуске игры
+const story = ref(!props.g.replay && props.g.save.reached === 0 && props.g.ui.level === 0);
 const emit = defineEmits(['win']);
 </script>
 
 <template>
+  <StoryCard v-if="story" :day="g.day" @done="story = false" />
   <Transition name="fade">
-    <div v-if="g.ui.phase !== 'play'" class="card" @pointerdown.stop>
+    <div v-if="g.ui.phase !== 'play' && !story" class="card" @pointerdown.stop>
       <template v-if="g.ui.phase === 'intro'">
         <div class="k">Уровень {{ g.ui.level + 1 }}/{{ g.levels.length }} <StarsRow v-if="g.save.stars[g.ui.level]" :n="g.save.stars[g.ui.level]" /></div>
         <div class="h">{{ g.L().name }}</div>
         <p v-if="!g.replay && !g.ui.single && g.ui.level > 0 && g.ui.level === g.save.reached" class="cont">Продолжаем с того места, где ты остановилась <PixIcon n="spark" /></p>
         <p><PixText :t="g.L().text" /></p>
+        <p v-if="three" class="three"><StarsRow :n="3" :of="3" /> {{ three }}</p>
         <button class="btn gold" @click="g.start()">Поехали <PixIcon n="spark" /></button>
         <button v-if="g.replay" class="btn link" @click="g.toMenu()"><PixIcon n="left" /> к уровням</button>
       </template>
@@ -59,6 +66,7 @@ const emit = defineEmits(['win']);
 </template>
 
 <style scoped>
+.card p.three { color: #f2c46b; font-size: calc(var(--p) * 3); line-height: 1.6; margin-top: calc(var(--p) * -3); display: flex; gap: .5em; align-items: center; justify-content: center; flex-wrap: wrap; }
 .card {
   position: absolute; left: 8%; right: 8%; top: 28%; padding: calc(var(--p) * 7) calc(var(--p) * 6); text-align: center; z-index: 3;
   background: rgba(10, 8, 30, .94); border: var(--p) solid #f2c46b; box-shadow: 0 0 0 var(--p) #05030c, 0 0 calc(var(--p) * 10) rgba(242, 196, 107, .25);

@@ -21,7 +21,7 @@ const LEVELS = [
   { name: 'Великан', text: 'Самый высокий снеговик в Алматы! Ветер и маятник сразу.', goal: 11, speed: 2.5, amp: .75, r0: 13, wind: 1, swing: true }
 ];
 
-const hud = reactive({ hearts: 3, h: 0, msg: '', perfect: 0 });
+const hud = reactive({ hearts: 3, h: 0, msg: '', perfect: 0, pf: 0 });
 let stack = [], ball = null, fall = null, lost = [], sparks = [], t0 = 0, camY = 0, camTo = 0, windV = 0, winT = 0, msgT = 0, done = false;
 
 const radius = i => Math.max(7, g.L().r0 - i * .55);
@@ -29,7 +29,7 @@ function reset() {
   clearTimeout(winT);
   const L = g.L();
   stack = [{ x: CX, y: GROUND - L.r0, r: L.r0 }];   // основание уже лежит
-  Object.assign(hud, { hearts: 3, h: 1, msg: '', perfect: 0 });
+  Object.assign(hud, { hearts: 3, h: 1, msg: '', perfect: 0, pf: 0 });
   lost = []; sparks = []; fall = null; camY = 0; camTo = 0; done = false; t0 = 0;
   windV = L.wind ? (Math.random() < .5 ? -1 : 1) * (10 + Math.random() * 8) : 0;
   newBall();
@@ -63,12 +63,12 @@ function land() {
     newBall(); return;
   }
   let x = fall.x;
-  if (Math.abs(d) <= 2) { x = tp.x; hud.perfect++; say(hud.perfect >= 3 ? `Идеально ×${hud.perfect}!` : 'Идеально!'); for (let i = 0; i < 10; i++) sparks.push({ x: x + (Math.random() - .5) * fall.r * 2, y: tp.y - tp.r, vx: (Math.random() - .5) * 40, vy: -20 - Math.random() * 30, t: .6 }); }
+  if (Math.abs(d) <= 2) { x = tp.x; hud.perfect++; hud.pf++; say(hud.perfect >= 3 ? `Идеально ×${hud.perfect}!` : 'Идеально!'); for (let i = 0; i < 10; i++) sparks.push({ x: x + (Math.random() - .5) * fall.r * 2, y: tp.y - tp.r, vx: (Math.random() - .5) * 40, vy: -20 - Math.random() * 30, t: .6 }); }
   else hud.perfect = 0;
   stack.push({ x, y: tp.y - tp.r - fall.r + 2, r: fall.r });
   fall = null; hud.h = stack.length;
   camTo = Math.min(0, top().y - 170);                     // держим верх башни на уровне y≈170 экрана
-  if (stack.length >= g.L().goal) { done = true; winT = setTimeout(() => g.clear(hud.hearts), 1600); say('Снеговик готов!'); return; }
+  if (stack.length >= g.L().goal) { done = true; winT = setTimeout(() => g.clear(Math.max(1, hud.hearts - (hud.pf < Math.ceil((g.L().goal - 1) / 3) ? 1 : 0))), 1600); say('Снеговик готов!'); return; }
   newBall();
 }
 
@@ -176,7 +176,7 @@ onBeforeUnmount(() => { clearTimeout(winT); if (window.__snowman?.g === g) delet
     </div>
     <Transition name="fade"><div v-if="g.ui.phase === 'play' && hud.msg" class="msg"><PixText :t="hud.msg" /></div></Transition>
     <button class="x" @pointerdown.stop @click="emit('exit')"><PixIcon n="close" /></button>
-    <LevelShell :g="g" title="Снеговик" date="28 декабря"
+    <LevelShell :g="g" three="без промахов и каждый третий ком — «Идеально»" title="Снеговик" date="28 декабря"
       :clear-text="`Снеговик из ${hud.h} комов! Он почти такой же милый, как ты ♥`"
       fail-text="Комы раскатились… Попробуем ещё?"
       done-text="Самый высокий снеговик построен. Дверка 28 декабря пройдена."

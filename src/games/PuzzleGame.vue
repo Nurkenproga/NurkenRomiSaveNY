@@ -64,7 +64,7 @@ function skip() {
 function check() {
   if (!tiles.value.every((v, i) => v === i)) return;
   hud.won = true; clearTimeout(skipT);
-  const st = hud.skipped ? 1 : hud.moves <= par * 2 ? 3 : hud.moves <= par * 4 ? 2 : 1;
+  const st = hud.skipped ? 1 : hud.moves <= par * 1.3 ? 3 : hud.moves <= par * 2.5 ? 2 : 1;
   timer = setTimeout(() => g.clear(st), 1400);
 }
 
@@ -122,7 +122,7 @@ onBeforeUnmount(() => { clearTimeout(timer); clearTimeout(skipT); if (window.__p
     <button v-if="g.ui.phase === 'play' && hud.skip && !hud.won" class="eye skip" @click="skip">собрать за меня <small>(1 звезда)</small></button>
 
     <button class="x" @click="emit('exit')"><PixIcon n="close" /></button>
-    <LevelShell :g="g" title="Пятнашки" date="24 декабря"
+    <LevelShell :g="g" three="мало ходов и без кнопки «собрать за меня»" title="Пятнашки" date="24 декабря"
       :clear-text="hud.skipped ? 'Собрали вместе ♥' : `Собрано за ${hud.moves} ходов!`"
       done-text="Все картинки собраны. Дверка 24 декабря пройдена."
       @win="emit('win')" />

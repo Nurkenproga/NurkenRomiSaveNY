@@ -48,7 +48,7 @@ function advance() {
   if (g.ui.phase !== 'play') return;
   if (st.qi + 1 < round().length) { st.qi++; ask(); return; }
   const n = round().length, r = st.right;
-  if (r >= n - 2) g.clear(r === n ? 3 : r === n - 1 ? 2 : 1); else g.fail();
+  if (r >= n - 2) g.clear(r === n ? (st.used50 || st.usedN ? 2 : 3) : r === n - 1 ? 2 : 1); else g.fail();
 }
 function fifty() {
   if (st.used50 || st.lock) return;
@@ -114,7 +114,7 @@ onBeforeUnmount(() => { clearTimeout(nextT); if (window.__quiz?.g === g) delete 
     </template>
 
     <button class="x" @click="emit('exit')"><PixIcon n="close" /></button>
-    <LevelShell :g="g" title="Насколько ты знаешь нас" date="26 декабря"
+    <LevelShell :g="g" three="все ответы верные и без подсказок" title="Насколько ты знаешь нас" date="26 декабря"
       :clear-text="`Верно ${st.right} из ${round().length}!`"
       :fail-text="`Верно ${st.right} из ${round().length}. Нужно хотя бы 3 — попробуем ещё?`"
       done-text="Ты знаешь нас лучше всех ♥ Дверка 26 декабря пройдена."

@@ -71,7 +71,7 @@ function tapAt(x, y) {
   const pts = best.kind === 'gold' ? 3 : best.kind === 'big' ? 2 : 1;
   hud.score += pts; puff(best.x, HOLES[best.h][1] - 20, 10);
   if (pts > 1) say(`+${pts}!`);
-  if (hud.score >= g.L().goal && !finishing) { finishing = true; winT = setTimeout(() => g.clear(hud.hearts), 600); }
+  if (hud.score >= g.L().goal && !finishing) { finishing = true; winT = setTimeout(() => g.clear(Math.max(1, hud.hearts - (hud.left < g.L().time * .25 ? 1 : 0))), 600); }
 }
 function puff(x, y, n) { for (let i = 0; i < n; i++) puffs.push({ x, y, vx: (Math.random() - .5) * 60, vy: -Math.random() * 50, t: .5 }); }
 
@@ -205,7 +205,7 @@ onBeforeUnmount(() => { clearTimeout(winT); clearTimeout(toastT); if (window.__s
     <Transition name="fade"><div v-if="g.ui.phase === 'play' && hud.toast" class="toast"><PixText :t="hud.toast" /></div></Transition>
 
     <button class="x" @pointerdown.stop @click="emit('exit')"><PixIcon n="close" /></button>
-    <LevelShell :g="g" title="Снежки" date="27 декабря"
+    <LevelShell :g="g" three="без потерь и с запасом времени" title="Снежки" date="27 декабря"
       :clear-text="`${hud.score} очков! И Нуркен цел ♥`"
       :fail-text="hud.hearts <= 0 ? 'Ты закидала Нуркена снежками :) Попробуем ещё?' : 'Время вышло. Попробуем ещё?'"
       done-text="Снежная битва выиграна. Дверка 27 декабря пройдена."

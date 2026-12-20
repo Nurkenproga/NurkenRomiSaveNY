@@ -24,13 +24,13 @@ const LEVELS = [
 
 // --- состояние забега ---
 let roma, obs, dist, nextAt, flash, endT, finishShown;
-const hud = reactive({ hearts: 3, tulips: 0, prog: 0, toast: '' });
+const hud = reactive({ hearts: 3, tulips: 0, all: 0, prog: 0, toast: '' });
 const snow = makeSnow(28, W, H, 5);
 
 function reset() {
   roma = { y: G, vy: 0, jumps: 0, hurt: 0, fall: 0, t: 0 };
   obs = []; dist = 0; nextAt = 160; flash = 0; endT = 0; finishShown = false;
-  hud.hearts = 3; hud.tulips = 0; hud.prog = 0;
+  hud.hearts = 3; hud.tulips = 0; hud.all = 0; hud.prog = 0;
 }
 const g = useLevels(4, LEVELS, { reset });
 reset();
@@ -52,6 +52,7 @@ function spawn() {
   // пион: иногда на земле, иногда в воздухе над препятствием
   if (Math.random() < 0.6) {
     const air = kind !== 'gull' && Math.random() < 0.5;
+    hud.all++;
     obs.push({ kind: 'tulip', x: x + (air ? 4 : -34), w: 6, h: 8, y: air ? G - 34 : G - 2 });
   }
   const [a, b] = lv.gap;
@@ -102,7 +103,7 @@ function update(dt) {
   }
   // финиш
   if (!endT && dist >= lv.goal) endT = 1.6;
-  if (endT) { endT -= dt; if (endT <= 0.01) { endT = 0; g.clear(Math.max(1, hud.hearts)); } }
+  if (endT) { endT -= dt; if (endT <= 0.01) { endT = 0; g.clear(Math.max(1, hud.hearts - (hud.tulips < hud.all * .7 ? 1 : 0))); } }
 }
 
 // --- фон ---
@@ -268,7 +269,7 @@ onBeforeUnmount(() => { removeEventListener('keydown', keys); if (window.__bridg
       <div class="bar"><i :style="{ width: hud.prog * 100 + '%' }"></i><b>Азия</b></div>
     </div>
     <button class="x" @pointerdown.stop @click="emit('exit')"><PixIcon n="close" /></button>
-    <LevelShell :g="g" title="Мост в Стамбуле" date="23 декабря"
+    <LevelShell :g="g" three="ни одного падения и 70% пионов" title="Мост в Стамбуле" date="23 декабря"
       :clear-text="g.ui.level === 4 ? `Ты перебежала весь Босфор! Пионов: ${hud.tulips} — целый букет, и он твой ♥` : `Пионов: ${hud.tulips}. Бежим дальше!`"
       fail-text="Сердечки кончились… Отдышись и попробуй ещё раз ♥"
       done-text="Из Европы в Азию — за один вечер! Дверка 23 декабря пройдена."
