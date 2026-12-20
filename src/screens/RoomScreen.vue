@@ -8,6 +8,10 @@ import { DAYS, FINAL_DATE, unlockTime, nowMs } from '../data/days.js';
 import { Pixel } from '../pixel/sprites.js';
 import Wardrobe from '../components/Wardrobe.vue';
 import { setMusic } from '../audio/music.js';
+import Rewards from '../components/Rewards.vue';
+import StarsRow from '../components/StarsRow.vue';
+import { MILESTONES, totalStars, couponOpen } from '../data/rewards.js';
+import { GAMES } from '../games/index.js';
 
 const emit = defineEmits(['intro', 'calendar']);
 const room = createRoom();
@@ -45,6 +49,11 @@ function nextOutfit(name) {
 const toast = ref('');
 const devOpen = ref(false);
 const wardrobe = ref(false);
+const rewards = ref(false);
+const stars = computed(totalStars);
+// есть открытая награда, которую Рома ещё не видела
+const fresh = computed(() => MILESTONES.some(m => stars.value >= m.stars && !store.seen.includes(m.id))
+  || (couponOpen(Object.keys(GAMES).map(Number)) && !store.seen.includes('coupon')));
 </script>
 
 <template>
@@ -61,6 +70,7 @@ const wardrobe = ref(false);
       <button class="btn gold" @click="emit('calendar')"><PixIcon n="spark" /> Календарь</button>
     </div>
     <div class="hud-side">
+      <button class="side" :class="{ fresh }" @click="rewards = true"><span class="ic gold"><StarsRow :n="1" :of="1" /></span>{{ stars }}</button>
       <button v-if="!store.final" class="side" :class="{ on: store.romaHere }" @click="store.romaHere = !store.romaHere">
         <span class="ic"><PixIcon n="heart" /></span>{{ store.romaHere ? 'вместе' : 'к ёлке' }}
       </button>
@@ -68,6 +78,7 @@ const wardrobe = ref(false);
       <button class="side" :class="{ off: !store.music }" @click="setMusic(!store.music)"><span class="ic"><PixIcon :n="store.music ? 'note' : 'mute'" /></span>{{ store.music ? 'музыка' : 'тихо' }}</button>
     </div>
     <Wardrobe v-if="wardrobe" @close="wardrobe = false" />
+    <Rewards v-if="rewards" @close="rewards = false" />
     <Transition name="fade"><div v-if="toast" class="toast"><PixText :t="toast" /></div></Transition>
 
     <button v-if="store.dev && !devOpen" class="dev-toggle" @click="devOpen = true">⚙ тест</button>
@@ -98,6 +109,10 @@ const wardrobe = ref(false);
   padding: .55em .5em; min-width: 5.6em; background: rgba(14, 10, 34, .85); color: #efe6ff; border: 2px solid #4a3a80; box-shadow: 0 0 0 2px #05060f; cursor: pointer;
 }
 .side .ic { font-size: 1.8em; line-height: 1; color: #ff8ab8; }
+.side .ic.gold { font-size: 1.5em; }
+.side.fresh { border-color: #ff8ab8; position: relative; }
+.side.fresh::after { content: ''; position: absolute; top: -.35em; right: -.35em; width: .8em; height: .8em; background: #ff4a8a; box-shadow: 0 0 0 2px #05060f; animation: blink 1s steps(2) infinite; }
+@keyframes blink { 50% { opacity: .3; } }
 .side.off .ic { color: #6a5f90; }
 .side.on { border-color: #ff8ab8; color: #ffc2da; }
 .hud-bottom { position: absolute; bottom: 3%; left: 0; right: 0; display: flex; justify-content: center; }

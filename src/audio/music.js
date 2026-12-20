@@ -2,6 +2,7 @@
 // играются кодом через Web Audio — никаких mp3 и чужих записей.
 // Ноты: 'E4:1' — нота и длительность в долях (1 = четверть). 'R' — пауза. Мелодия + бас (корни аккордов).
 import { store } from '../store.js';
+import { unlocked } from '../data/rewards.js';
 
 const T = {
   jingle: {
@@ -34,7 +35,17 @@ const T = {
     bass: `C3:6 C3:6 G2:6 C3:6 F2:6 C3:6 F2:6 C3:6 G2:6 C3:6 C3:3 G2:3 C3:6`
   }
 };
-const ORDER = ['jingle', 'wish', 'deck', 'silent'];
+// секретная песня — открывается за 100 ★ (src/data/rewards.js)
+T.auld = {
+  name: 'Auld Lang Syne', bpm: 120, secret: 'song',
+  mel: `C4:1 F4:1.5 F4:.5 F4:1 A4:1 G4:1.5 F4:.5 G4:1 A4:1 F4:1.5 F4:.5 A4:1 C5:1 D5:3 D5:1
+    C5:1.5 A4:.5 A4:1 F4:1 G4:1.5 F4:.5 G4:1 A4:.5 G4:.5 F4:1.5 D4:.5 D4:1 C4:1 F4:3 D5:1
+    C5:1.5 A4:.5 A4:1 F4:1 G4:1.5 F4:.5 G4:1 D5:1 C5:1.5 A4:.5 A4:1 C5:1 D5:3 F5:1
+    C5:1.5 A4:.5 A4:1 F4:1 G4:1.5 F4:.5 G4:1 A4:.5 G4:.5 F4:1.5 D4:.5 D4:1 C4:1 F4:4`,
+  bass: `R:1 F2:4 C3:4 F2:4 Bb2:4 F2:4 C3:4 Bb2:2 C3:2 F2:4 F2:4 C3:4 F2:4 Bb2:4 F2:4 C3:4 Bb2:2 C3:2 F2:4`
+};
+const ORDER = ['jingle', 'wish', 'deck', 'silent', 'auld'];
+const available = id => !T[id].secret || unlocked(T[id].secret);
 
 const SEMI = { C: 0, 'C#': 1, D: 2, 'D#': 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, 'A#': 10, Bb: 10, B: 11 };
 const freq = n => { const m = n.match(/^([A-G][#b]?)(\d)$/); return 440 * 2 ** ((SEMI[m[1]] + (+m[2] + 1) * 12 - 69) / 12); };
@@ -73,7 +84,7 @@ function playTrack() {
   const end = t;
   t = t0; for (const n of parse(tr.bass)) { tone(n.f, t, n.d * beat, 'triangle', 0.16); t += n.d * beat; }
   for (let b = t0; b < end - 0.01; b += beat * 2) bell(b);
-  timer = setTimeout(() => { track = (track + 1) % ORDER.length; if (store.music && ac.state === 'running') playTrack(); }, (end - ac.currentTime + 1.2) * 1000);
+  timer = setTimeout(() => { do track = (track + 1) % ORDER.length; while (!available(ORDER[track])); if (store.music && ac.state === 'running') playTrack(); }, (end - ac.currentTime + 1.2) * 1000);
 }
 function start() {
   if (!ac) {
@@ -93,5 +104,11 @@ export function initMusic() {
   const first = () => { if (store.music) start(); window.removeEventListener('pointerdown', first); };
   window.addEventListener('pointerdown', first);
   document.addEventListener('visibilitychange', () => { if (!ac) return; document.hidden ? stop() : store.music && start(); });
+}
+// включить конкретную песню (кнопка «включить» в наградах)
+export function playSong(id) {
+  const i = ORDER.indexOf(id); if (i < 0) return;
+  track = i; store.music = true;
+  if (!ac) start(); else if (ac.state !== 'running') ac.resume().then(playTrack); else playTrack();
 }
 export const trackName = () => T[ORDER[track]].name;

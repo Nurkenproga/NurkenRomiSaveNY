@@ -1,0 +1,13 @@
+{
+  "provider": "gemini",
+  "model": "gemini-nano-banana-3",
+  "style": "style.txt",
+  "aspect": "4:3",
+  "size": "2K",
+  "n": 3,
+  "refs": [
+    "art/drafts/chibi_roma/2026-12-18T21-37-21-2.jpg",
+    "src/assets/characters/roma_portrait.jpg"
+  ],
+  "prompt": "The FIRST attached image is the finished, approved walk sprite sheet of this girl. Redraw EXACTLY the same sheet — same grid 4 rows × 3 columns, same frame positions, same poses, same size, same pixel scale, same face, long chestnut hair, jeans and sneakers — with ONE change: instead of the coat she wears a cozy oversized knitted Christmas sweater: deep red with a cream knitted pattern band across the chest (tiny reindeer and snowflakes), cream cuffs and hem. Keep row order: DOWN, LEFT, RIGHT, UP (back view — sweater seen from behind, hair falls over it). Simple readable pixel art, every art-pixel a big crisp square, 1-pixel dark outline, no anti-aliasing, no blur, no text, no grid lines. Background: perfectly flat solid pure magenta #FF00FF."
+}

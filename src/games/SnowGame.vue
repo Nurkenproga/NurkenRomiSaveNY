@@ -34,6 +34,7 @@ const ambient = makeSnow(30, W, H, 3);
 const [dark, dk] = makeCanvas(W, H);
 
 const save = gameSave(1);
+save.n = LEVELS.length;
 const replay = store.done.has(1);           // уже проходила — показываем меню уровней
 const ui = reactive({ phase: replay ? 'menu' : 'intro', level: replay ? 0 : Math.min(save.reached, 4), single: false, stars: 0, caught: 0, left: 0, hearts: 3, got: 0, combo: 0, toast: '', windDir: 0 });
 const L = () => LEVELS[ui.level];

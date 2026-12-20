@@ -1,6 +1,8 @@
 <script setup>
 // Золотой медальон «R♥N» — пиксель-арт 40×48: ровная монета с бортиком, гравированная монограмма, лента.
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, watch } from 'vue';
+import { perfectCount } from '../data/rewards.js';
+// за каждую игру, пройденную на ★★★ по всем уровням, — блёстка на ободке (до 22)
 const cv = ref(null);
 
 const C = {
@@ -18,8 +20,8 @@ const R = ['11111.', '11..11', '11..11', '11..11', '11111.', '11.11.', '11..11',
 const N = ['11..11', '111.11', '111.11', '111111', '11.111', '11.111', '11..11', '11..11', '11..11'];
 const HEART = ['.11.11.', '1111111', '1111111', '.11111.', '..111..', '...1...'];
 
-onMounted(() => {
-  const c = cv.value; c.width = 40; c.height = 48;
+function paint() {
+  const c = cv.value; if (!c) return; c.width = 40; c.height = 48;
   const x = c.getContext('2d');
   const P = (col, X, Y, w = 1, h = 1) => { x.fillStyle = col; x.fillRect(X, Y, w, h); };
 
@@ -64,7 +66,17 @@ onMounted(() => {
 
   // блики на монете
   P(C.w, 10, 7, 2, 1); P(C.w, 9, 8, 1, 2);
-});
+
+  // блёстки идеальных игр — по ободку, начиная сверху по часовой
+  const n = Math.min(22, perfectCount());
+  for (let i = 0; i < n; i++) {
+    const a = -Math.PI / 2 + i * (Math.PI * 2 / 22), sx = Math.round(cx + Math.cos(a) * 15.5), sy = Math.round(cy + Math.sin(a) * 15.5);
+    P(C.o, sx - 2, sy - 1, 5, 3); P(C.o, sx - 1, sy - 2, 3, 5);
+    P('#fffbe8', sx - 1, sy, 3, 1); P('#fffbe8', sx, sy - 1, 1, 3); P('#ffffff', sx, sy);
+  }
+}
+onMounted(paint);
+watch(perfectCount, paint);
 </script>
 
 <template><canvas ref="cv" class="medal-cv"></canvas></template>

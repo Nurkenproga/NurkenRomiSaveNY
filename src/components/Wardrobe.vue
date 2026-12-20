@@ -2,12 +2,12 @@
 // Гардероб: Рома крутится на подиуме, наряды открываются секретами в играх.
 import { ref, onMounted, onBeforeUnmount, watch } from 'vue';
 import { store } from '../store.js';
-import { OUTFITS } from '../data/outfits.js';
+import { OUTFITS, outfitOpen } from '../data/outfits.js';
 import { drawHero, setLook, hasLook } from '../pixel/walker.js';
 
 const emit = defineEmits(['close']);
 const list = OUTFITS.roma.filter(o => hasLook('roma', o.id));
-const unlocked = o => !o.secret || store.secrets.has(o.secret);
+const unlocked = outfitOpen;
 const hint = ref('');
 
 function wear(o) {
@@ -44,7 +44,7 @@ onBeforeUnmount(() => cancelAnimationFrame(raf));
         </button>
       </div>
       <p v-if="hint" class="hint"><PixText :t="hint" /></p>
-      <p v-else class="hint dim">Новые наряды прячутся в играх — будь внимательна <PixIcon n="spark" /></p>
+      <p v-else class="hint dim">Новые наряды прячутся в играх и в наградах за звёзды <PixIcon n="spark" /></p>
       <button class="btn gold" @click="emit('close')">Готово</button>
     </div>
   </div>

@@ -5,6 +5,7 @@ import { store, gameSave } from '../../store.js';
 
 export function useLevels(day, levels, { reset = () => {} } = {}) {
   const save = gameSave(day);
+  save.n = levels.length; // нужно для «идеально пройдена» (все уровни на ★★★)
   const replay = store.done.has(day);
   const last = levels.length - 1;
   const ui = reactive({ phase: replay ? 'menu' : 'intro', level: replay ? 0 : Math.min(save.reached, last), single: false, stars: 0 });
