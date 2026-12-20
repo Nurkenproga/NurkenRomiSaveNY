@@ -7,5 +7,6 @@ import PuzzleGame from './PuzzleGame.vue';
 import CookieGame from './CookieGame.vue';
 import QuizGame from './QuizGame.vue';
 import SnowballGame from './SnowballGame.vue';
+import SnowmanGame from './SnowmanGame.vue';
 
-export const GAMES = { 1: SnowGame, 2: GarlandGame, 3: MemoryGame, 4: BridgeGame, 5: PuzzleGame, 6: CookieGame, 7: QuizGame, 8: SnowballGame };
+export const GAMES = { 1: SnowGame, 2: GarlandGame, 3: MemoryGame, 4: BridgeGame, 5: PuzzleGame, 6: CookieGame, 7: QuizGame, 8: SnowballGame, 9: SnowmanGame };
