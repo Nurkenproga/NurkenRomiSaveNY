@@ -6,7 +6,7 @@ import { isAdmin } from '../store.js';
 export const DAYS = [
   { n: 1,  date: '2026-12-20', title: 'Первый снег',          ornament: { type: 'snowflake', color: '#e6f0ff' } },
   { n: 2,  date: '2026-12-21', title: 'Гирлянда',             ornament: { type: 'ball', color: '#f2c14e' } },
-  { n: 3,  date: '2026-12-22', title: 'Мемори',               ornament: { type: 'photo', color: '#f7b2bd' } },
+  { n: 3,  date: '2026-12-22', title: 'Сессия',               ornament: { type: 'ball', color: '#b07cff' } },
   { n: 4,  date: '2026-12-23', title: 'Мост в Стамбуле',      ornament: { type: 'bell', color: '#f2c14e' } },
   { n: 5,  date: '2026-12-24', title: 'Пятнашки',                 ornament: { type: 'star', color: '#dfe6f2' } },
   { n: 6,  date: '2026-12-25', title: 'Печенье', ornament: { type: 'gingerbread', color: '#b8743f' } },
