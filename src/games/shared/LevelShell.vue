@@ -10,7 +10,8 @@ const props = defineProps({
   clearText: String,     // текст на «Ура!» (необязательно)
   failText: String,
   doneText: String,
-  three: String          // за что дают 3 звезды (показывается в карточке уровня)
+  three: String,         // за что дают 3 звезды (показывается в карточке уровня)
+  endlessText: String    // есть — значит у игры есть бесконечный режим (правила для его карточки)
 });
 // история дня — только при самом первом запуске игры
 const story = ref(!props.g.replay && props.g.save.reached === 0 && props.g.ui.level === 0);
@@ -48,6 +49,7 @@ const emit = defineEmits(['win']);
         <p v-if="!g.replay"><PixText :t="doneText || 'Дверка пройдена. Тебя ждёт подарок.'" /></p>
         <p v-else>Снова все уровни! <StarsRow :n="1" :of="1" /> {{ g.totalStars.value }}/{{ g.levels.length * 3 }}</p>
         <button v-if="!g.replay" class="btn gold" @click="emit('win')">Открыть коробочку <PixIcon n="gift" /></button>
+        <button v-if="endlessText && !g.replay" class="btn link" @click="g.endlessIntro()">открылся бесконечный режим <PixIcon n="right" /></button>
         <button v-else class="btn gold" @click="g.toMenu()">К уровням <PixIcon n="right" /></button>
       </template>
       <template v-else-if="g.ui.phase === 'menu'">
@@ -58,8 +60,23 @@ const emit = defineEmits(['win']);
             <span>{{ i + 1 }}. {{ lv.name }}</span><StarsRow :n="g.save.stars[i] || 0" />
           </button>
         </div>
+        <button v-if="endlessText && g.endlessOpen()" class="btn endl" @click="g.endlessIntro()">Бесконечный режим<small v-if="g.save.best">рекорд {{ g.save.best }}</small></button>
         <button class="btn gold" @click="g.playAll()">Пройти всё заново <PixIcon n="spark" /></button>
-        <button class="btn link" @click="emit('win')">перечитать записку <PixIcon n="gift" /></button>
+        <button class="btn link" @click="emit('win')">{{ g.replay ? 'перечитать записку' : 'открыть коробочку' }} <PixIcon n="gift" /></button>
+      </template>
+      <template v-else-if="g.ui.phase === 'endless'">
+        <div class="k">рекорд: {{ g.save.best || 0 }}</div>
+        <div class="h">Бесконечный режим</div>
+        <p><PixText :t="endlessText" /></p>
+        <button class="btn gold" @click="g.startEndless()">Поехали <PixIcon n="spark" /></button>
+        <button class="btn link" @click="g.toMenu()"><PixIcon n="left" /> к уровням</button>
+      </template>
+      <template v-else-if="g.ui.phase === 'over'">
+        <div class="h">{{ g.ui.newBest ? 'Новый рекорд!' : 'Игра окончена' }} <PixIcon v-if="g.ui.newBest" n="spark" /></div>
+        <div class="score">{{ g.ui.score }}</div>
+        <p><PixText :t="g.ui.newBest ? 'Лучший результат — сохранён ♥' : `рекорд: ${g.save.best || 0}`" /></p>
+        <button class="btn gold" @click="g.startEndless()">Ещё раз <PixIcon n="retry" /></button>
+        <button class="btn link" @click="g.toMenu()"><PixIcon n="left" /> к уровням</button>
       </template>
     </div>
   </Transition>
@@ -77,6 +94,9 @@ const emit = defineEmits(['win']);
 p { font-size: calc(var(--p) * 3.6); line-height: 1.7; color: #dcd6ff; margin: 0 0 calc(var(--p) * 6); }
 .btn { font-size: calc(var(--p) * 4); }
 .btn.link { display: block; margin: calc(var(--p) * 1) auto 0; background: none; border: none; box-shadow: none; color: #cfc2ff; font-size: calc(var(--p) * 3.2); padding: calc(var(--p) * 1.5); }
+.score { font-size: calc(var(--p) * 10); color: #ffd24a; margin: calc(var(--p) * 2) 0 calc(var(--p) * 4); text-shadow: 0 var(--p) 0 #8a5a1c; }
+.btn.endl { display: flex; flex-direction: column; align-items: center; gap: calc(var(--p) * 1.5); margin: 0 auto calc(var(--p) * 3); background: #2a1a5a; color: #ffd0da; border-color: #ff8ab8; }
+.btn.endl small { font-size: .75em; color: #f2c46b; }
 .stars { font-size: calc(var(--p) * 9); margin: calc(var(--p) * 1) 0 calc(var(--p) * 2); }
 .cont { color: #f2c46b; }
 .levels { display: flex; flex-direction: column; gap: calc(var(--p) * 1.5); margin: calc(var(--p) * 3) 0; }

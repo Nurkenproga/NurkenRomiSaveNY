@@ -19,7 +19,10 @@ const BX = 11, BY = 70, CELL = 33, GAP = 2.5;              // поле в «пи
 const TIERS = [null,
   ['стикер', '#ffe98a', '#3a2a10'], ['заметка', '#ffd0da', '#4a1a2a'], ['карточка', '#cfe8ff', '#1a2a4a'],
   ['конспект', '#c8f0c0', '#1a3a1a'], ['тетрадь', '#f2c46b', '#3a2408'], ['учебник', '#ff9a6a', '#3a1408'],
-  ['билет', '#ff6a8a', '#ffffff'], ['экзамен', '#b07cff', '#ffffff'], ['сдано!', '#ffd24a', '#3a2408']];
+  ['билет', '#ff6a8a', '#ffffff'], ['экзамен', '#b07cff', '#ffffff'], ['сдано!', '#ffd24a', '#3a2408'],
+  // дальше — только в бесконечном режиме
+  ['диплом', '#5ad1c8', '#0a2a2a'], ['магистр', '#7ac8ff', '#0a1a3a'], ['профессор', '#ff8ab8', '#ffffff'],
+  ['академик', '#e0384f', '#ffffff'], ['нобелевка', '#ffffff', '#3a2408'], ['гений', '#05030c', '#ffd24a'], ['легенда', '#05030c', '#ff8ab8']];
 
 const LEVELS = [
   { name: 'Стикеры', text: 'Свайпай в любую сторону — все листочки едут туда. Два одинаковых склеиваются: стикер + стикер = заметка. Собери конспект!', goal: 4, phone: false },
@@ -31,13 +34,13 @@ const LEVELS = [
 const MSGS = ['Умничка, учись ♥', 'Я в тебя верю!', 'Не забудь поесть', 'Перерыв 5 минут? Ладно, 4', 'Ты всё сдашь на отлично', 'Скучаю. Учись!', 'Пей воду ♥', 'Горжусь тобой', 'Ещё чуть-чуть — и Алматы'];
 
 const tiles = ref([]);                // { id, t, r, c, kind:'n'|'phone', gone?, pop?, born? }
-const hud = reactive({ moves: 0, coffee: 3, used: 0, best: 1, msg: '' });
+const hud = reactive({ moves: 0, coffee: 3, used: 0, best: 1, msg: '', score: 0 });
 let uid = 1, undo = [], nextPhone = 0, msgT = 0, winT = 0, done = false;
 
 function reset() {
   clearTimeout(winT); clearTimeout(msgT);
   tiles.value = []; undo = []; done = false;
-  Object.assign(hud, { moves: 0, coffee: 3, used: 0, best: 1, msg: '' });
+  Object.assign(hud, { moves: 0, coffee: g.ui.endless ? 0 : 3, used: 0, best: 1, msg: '', score: 0 });
   nextPhone = 10 + Math.floor(Math.random() * 6);
   spawn(); spawn();
 }
@@ -54,7 +57,7 @@ function spawn(kind = 'n') {
   tiles.value.push({ id: uid++, t: kind === 'phone' ? 0 : Math.random() < .1 ? 2 : 1, r, c, kind, born: true });
   return true;
 }
-const snap = () => ({ tiles: live().map(({ id, t, r, c, kind }) => ({ id, t, r, c, kind })), moves: hud.moves, nextPhone, best: hud.best });
+const snap = () => ({ tiles: live().map(({ id, t, r, c, kind }) => ({ id, t, r, c, kind })), moves: hud.moves, nextPhone, best: hud.best, score: hud.score });
 
 function move(dir) {                                  // dir: 'left'|'right'|'up'|'down'
   if (g.ui.phase !== 'play' || done) return;
@@ -71,7 +74,7 @@ function move(dir) {                                  // dir: 'left'|'right'|'up
       if (last && !last.pop && last.kind === 'n' && t.kind === 'n' && last.t === t.t) {
         // слияние: t едет на место last и исчезает
         t.gone = true; if (horiz) t.c = last.c; else t.r = last.r;
-        last.t++; last.pop = true; moved = true; hud.best = Math.max(hud.best, last.t);
+        last.t++; last.pop = true; moved = true; hud.best = Math.max(hud.best, last.t); hud.score += 2 ** last.t;
         continue;
       }
       const p = rev ? N - 1 - pos : pos;
@@ -84,10 +87,11 @@ function move(dir) {                                  // dir: 'left'|'right'|'up
   undo.push(before); if (undo.length > 3) undo.shift();
   hud.moves++;
   spawn();
-  if (g.L().phone && hud.moves >= nextPhone && !live().some(x => x.kind === 'phone')) { spawn('phone'); nextPhone = hud.moves + 12 + Math.floor(Math.random() * 8); }
+  if ((g.ui.endless || g.L().phone) && hud.moves >= nextPhone && !live().some(x => x.kind === 'phone')) { spawn('phone'); nextPhone = hud.moves + 12 + Math.floor(Math.random() * 8); }
   tiles.value = [...tiles.value];
   setTimeout(() => { tiles.value = live(); }, 130);
-  if (hud.best >= g.L().goal) { win(); return; }
+  if (!g.ui.endless && hud.best >= g.L().goal) { win(); return; }
+  if (stuck() && g.ui.endless) { done = true; say('Ходов нет — стол завален!'); setTimeout(() => g.over(hud.score), 1200); return; }
   if (stuck()) {
     if (hud.coffee > 0) say('Ходов нет! Выпей кофе — отмени ход', 2200);
     else { say('Ходов нет…'); setTimeout(() => g.fail(), 1200); }
@@ -106,7 +110,7 @@ function tapTile(x) {
 function coffee() {
   if (g.ui.phase !== 'play' || done || !undo.length || hud.coffee <= 0) return;
   const s = undo.pop();
-  tiles.value = s.tiles.map(x => ({ ...x })); hud.moves = s.moves; nextPhone = s.nextPhone; hud.best = s.best;
+  tiles.value = s.tiles.map(x => ({ ...x })); hud.moves = s.moves; nextPhone = s.nextPhone; hud.best = s.best; hud.score = s.score;
   hud.coffee--; hud.used++; say('Глоток кофе — и будто хода не было');
 }
 function win() {
@@ -172,11 +176,14 @@ const tierStyle = (x) => x.kind === 'phone' ? {} : { background: TIERS[x.t][1], 
   <div class="stage game" @pointerdown="down" @pointerup="up" @pointercancel="sw = false">
     <PixelStage :width="W" :height="H" :draw="draw" />
     <div class="hud" v-if="g.ui.phase === 'play'">
-      <span>цель: <b :style="{ color: TIERS[g.L().goal][1] }">{{ TIERS[g.L().goal][0] }}</b></span>
-      <span class="mv">ходы {{ hud.moves }}</span>
+      <template v-if="g.ui.endless"><span>очки <b class="sc">{{ hud.score }}</b></span><span class="mv">рекорд {{ Math.max(g.save.best || 0, hud.score) }}</span></template>
+      <template v-else>
+        <span>цель: <b :style="{ color: TIERS[g.L().goal][1] }">{{ TIERS[g.L().goal][0] }}</b></span>
+        <span class="mv">ходы {{ hud.moves }}</span>
+      </template>
     </div>
     <div class="chain" v-if="g.ui.phase === 'play'">
-      <i v-for="k in g.L().goal" :key="k" :style="{ background: TIERS[k][1], opacity: k <= hud.best ? 1 : .25 }"></i>
+      <i v-for="k in (g.ui.endless ? Math.min(TIERS.length - 1, Math.max(9, hud.best + 1)) : g.L().goal)" :key="k" :style="{ background: TIERS[k][1], opacity: k <= hud.best ? 1 : .25 }"></i>
     </div>
     <template v-if="g.ui.phase === 'play' || done">
       <div v-for="x in tiles" :key="x.id" class="tile" :class="{ phone: x.kind === 'phone', pop: x.pop, born: x.born, gone: x.gone }"
@@ -185,10 +192,10 @@ const tierStyle = (x) => x.kind === 'phone' ? {} : { background: TIERS[x.t][1], 
         <template v-else><span>{{ TIERS[x.t][0] }}</span><em>{{ x.t }}</em></template>
       </div>
     </template>
-    <button v-if="g.ui.phase === 'play'" class="cof" :disabled="!hud.coffee" @pointerdown.stop @pointerup.stop @click="coffee">кофе · отмена хода ×{{ hud.coffee }}</button>
+    <button v-if="g.ui.phase === 'play' && !g.ui.endless" class="cof" :disabled="!hud.coffee" @pointerdown.stop @pointerup.stop @click="coffee">кофе · отмена хода ×{{ hud.coffee }}</button>
     <Transition name="fade"><div v-if="g.ui.phase === 'play' && hud.msg" class="msg"><PixText :t="hud.msg" /></div></Transition>
     <button class="x" @pointerdown.stop @pointerup.stop @click="emit('exit')"><PixIcon n="close" /></button>
-    <LevelShell :g="g" title="Сессия" date="22 декабря" three="без единой чашки кофе (без отмен)"
+    <LevelShell :g="g" title="Сессия" date="22 декабря" endless-text="Без цели — склеивай, пока есть место. Чем крупнее тема, тем больше очков. Кофе тут нет, а после экзамена есть диплом и дальше…" three="без единой чашки кофе (без отмен)"
       :clear-text="`${TIERS[g.L().goal][0][0].toUpperCase() + TIERS[g.L().goal][0].slice(1)} готов${g.L().goal === 5 ? 'а' : ''}! Умничка ♥`"
       fail-text="Стол завален листочками… Начнём заново?"
       done-text="Все темы выучены — экзамен твой! Дверка 22 декабря пройдена."
@@ -200,6 +207,7 @@ const tierStyle = (x) => x.kind === 'phone' ? {} : { background: TIERS[x.t][1], 
 .game { container-type: inline-size; --p: calc(100cqw / 162); user-select: none; -webkit-user-select: none; touch-action: none; }
 .hud { position: absolute; top: calc(var(--p) * 6); left: calc(var(--p) * 8); right: calc(var(--p) * 16); display: flex; align-items: center; font-size: calc(var(--p) * 4); color: #efe6ff; pointer-events: none; text-shadow: 0 var(--p) 0 #05030c; }
 .mv { margin-left: auto; color: #a9b0d6; }
+.sc { color: #ffd24a; }
 .chain { position: absolute; top: calc(var(--p) * 16); left: calc(var(--p) * 8); display: flex; gap: calc(var(--p) * 1.5); pointer-events: none; }
 .chain i { width: calc(var(--p) * 6); height: calc(var(--p) * 3); box-shadow: 0 0 0 calc(var(--p) * .5) #05030c; }
 .tile {

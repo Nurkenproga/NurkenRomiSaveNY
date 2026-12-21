@@ -31,7 +31,7 @@ const LEVELS = [
   { name: 'Звезда на макушку', text: 'Собери звезду для макушки ёлки! (А если слить две звезды — будет секрет…)', goal: 9, par: 130, cat: true }
 ];
 
-const hud = reactive({ drops: 0, best: 1, next: 1, msg: '' });
+const hud = reactive({ drops: 0, best: 1, next: 1, msg: '', score: 0 });
 let items = [], sparks = [], cur = 1, aimX = 81, cool = 0, dangerT = 0, catT = 0, paw = 0, pawSide = 1, done = false, winT = 0, msgT = 0, uid = 1;
 
 function rollTier() {                                 // что падает: мелочь, иногда покрупнее
@@ -41,11 +41,12 @@ function rollTier() {                                 // что падает: м
 function reset() {
   clearTimeout(winT); items = []; sparks = []; done = false; dangerT = 0; paw = 0;
   catT = 9 + Math.random() * 4; cool = 0; aimX = 81;
-  Object.assign(hud, { drops: 0, best: 1, msg: '' });
+  Object.assign(hud, { drops: 0, best: 1, msg: '', score: 0 });
   cur = rollTier(); hud.next = rollTier();
 }
 const g = useLevels(11, LEVELS, { reset });
-const dangerY = () => g.L().danger || DANGER;
+const dangerY = () => (!g.ui.endless && g.L().danger) || DANGER;
+const catOn = () => g.ui.endless || g.L().cat;
 if (store.dev) window.__merge = { g, hud, get items() { return items; }, get cur() { return cur; }, aim: x => { aimX = x; }, drop, get dangerT() { return dangerT; } };
 
 function say(m, ms = 1200) { hud.msg = m; clearTimeout(msgT); msgT = setTimeout(() => hud.msg = '', ms); }
@@ -61,12 +62,13 @@ function drop() {
 function merge(a, b) {
   const t = a.t + 1, r = T[t][1];
   a.dead = b.dead = true;
+  hud.score += t * (t + 1) / 2;                      // очки: 1, 3, 6, 10, … — крупные слияния дороже
   const it = { id: uid++, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, vx: (a.vx + b.vx) / 2, vy: Math.min(a.vy, b.vy) - 30, r, t, age: .3 };
   items.push(it);
   for (let i = 0; i < 6 + t; i++) { const k = Math.random() * 6.28; sparks.push({ x: it.x, y: it.y, vx: Math.cos(k) * (20 + t * 4), vy: Math.sin(k) * (20 + t * 4), t: .5, c: T[t][2] }); }
   if (t > hud.best) { hud.best = t; if (t >= 5) say(`Новая игрушка: ${T[t][0]}!`); }
   if (t === 10) say('Сердце R♥N! Ты лучшая ♥', 2500);
-  if (t >= g.L().goal && !done) win();
+  if (!g.ui.endless && t >= g.L().goal && !done) win();
 }
 function win() {
   done = true;
@@ -105,7 +107,7 @@ function update(dt) {
   for (const s of sparks) { s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 60 * dt; s.t -= dt; }
   sparks = sparks.filter(s => s.t > 0);
   // кот толкает коробку
-  if (g.L().cat && !done) {
+  if (catOn() && !done) {
     catT -= dt;
     if (catT <= 0) { catT = 10 + Math.random() * 5; paw = .7; pawSide = Math.random() < .5 ? -1 : 1; for (const a of items) { a.vx += -pawSide * (30 + Math.random() * 40); a.vy -= 50 + Math.random() * 40; } say('Кот толкнул коробку!'); }
   }
@@ -114,7 +116,7 @@ function update(dt) {
   if (!done) {
     const over = items.some(a => a.age > 1.2 && a.y - a.r < dangerY());
     dangerT = over ? dangerT + dt : Math.max(0, dangerT - dt * 2);
-    if (dangerT > 2.5) { done = true; say('Коробка не закрывается…'); setTimeout(() => g.fail(), 900); }
+    if (dangerT > 2.5) { done = true; say('Коробка не закрывается…'); setTimeout(() => g.ui.endless ? g.over(hud.score) : g.fail(), 900); }
   }
 }
 
@@ -206,16 +208,19 @@ const iconStyle = t => ({ background: T[t][2], width: `calc(var(--p) * ${Math.mi
   <div class="stage game" @pointerdown="down" @pointermove="moveP" @pointerup="up" @pointercancel="held = false">
     <PixelStage :width="W" :height="H" :draw="draw" />
     <div class="hud" v-if="g.ui.phase === 'play'">
-      <span>цель: <b :style="{ color: T[g.L().goal][2] }">{{ T[g.L().goal][0] }}</b></span>
-      <span class="dr" :class="{ over: hud.drops > g.L().par }">броски {{ hud.drops }}/{{ g.L().par }}</span>
+      <template v-if="g.ui.endless"><span>очки <b class="sc">{{ hud.score }}</b></span><span class="dr">рекорд {{ Math.max(g.save.best || 0, hud.score) }}</span></template>
+      <template v-else>
+        <span>цель: <b :style="{ color: T[g.L().goal][2] }">{{ T[g.L().goal][0] }}</b></span>
+        <span class="dr" :class="{ over: hud.drops > g.L().par }">броски {{ hud.drops }}/{{ g.L().par }}</span>
+      </template>
     </div>
     <div class="nx" v-if="g.ui.phase === 'play'">дальше <i :style="iconStyle(hud.next)"></i></div>
     <div class="chain" v-if="g.ui.phase === 'play'">
-      <i v-for="k in g.L().goal" :key="k" :style="{ background: T[k][2], opacity: k <= hud.best ? 1 : .22 }"></i>
+      <i v-for="k in (g.ui.endless ? 10 : g.L().goal)" :key="k" :style="{ background: T[k][2], opacity: k <= hud.best ? 1 : .22 }"></i>
     </div>
     <Transition name="fade"><div v-if="g.ui.phase === 'play' && hud.msg" class="msg"><PixText :t="hud.msg" /></div></Transition>
     <button class="x" @pointerdown.stop @pointerup.stop @click="emit('exit')"><PixIcon n="close" /></button>
-    <LevelShell :g="g" title="Ёлочные шары" date="30 декабря" :three="`не больше ${g.L().par} бросков`"
+    <LevelShell :g="g" title="Ёлочные шары" date="30 декабря" endless-text="Без цели — сливай игрушки, пока коробка закрывается. Чем крупнее слияние, тем больше очков. Кот тоже тут." :three="`не больше ${g.L().par} бросков`"
       :clear-text="`${T[g.L().goal][0][0].toUpperCase() + T[g.L().goal][0].slice(1)} — на ёлку! Бросков: ${hud.drops}`"
       fail-text="Игрушки вылезли из коробки… Сложим заново?"
       done-text="Звезда на макушке, коробка закрыта. Дверка 30 декабря пройдена."
@@ -226,7 +231,8 @@ const iconStyle = t => ({ background: T[t][2], width: `calc(var(--p) * ${Math.mi
 <style scoped>
 .game { container-type: inline-size; --p: calc(100cqw / 162); user-select: none; -webkit-user-select: none; touch-action: none; }
 .hud { position: absolute; top: calc(var(--p) * 6); left: calc(var(--p) * 8); right: calc(var(--p) * 16); display: flex; align-items: center; font-size: calc(var(--p) * 3.8); color: #efe6ff; pointer-events: none; text-shadow: 0 var(--p) 0 #05030c; }
-.dr { margin-left: auto; color: #a9b0d6; } .dr.over { color: #ff8a9a; }
+.dr { margin-left: auto; color: #a9b0d6; }
+.sc { color: #ffd24a; } .dr.over { color: #ff8a9a; }
 .nx { position: absolute; top: calc(var(--p) * 15); right: calc(var(--p) * 8); display: flex; align-items: center; gap: calc(var(--p) * 2); font-size: calc(var(--p) * 3.2); color: #a9b0d6; pointer-events: none; }
 .nx i { border-radius: 50%; box-shadow: 0 0 0 calc(var(--p) * .6) #05030c; }
 .chain { position: absolute; top: calc(var(--p) * 16); left: calc(var(--p) * 8); display: flex; gap: calc(var(--p) * 1.2); pointer-events: none; }
