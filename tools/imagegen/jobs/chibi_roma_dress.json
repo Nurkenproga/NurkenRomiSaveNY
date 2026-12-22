@@ -1,0 +1,14 @@
+{
+  "provider": "gemini",
+  "model": "gemini-nano-banana-3",
+  "style": "style.txt",
+  "aspect": "4:3",
+  "size": "2K",
+  "n": 3,
+  "refs": [
+    "art/drafts/chibi_roma/2026-12-18T21-37-21-2.jpg",
+    "src/assets/characters/roma_portrait.jpg",
+    "tools/refs/outfits/couple_toile_dress_bomber.jpg"
+  ],
+  "prompt": "The FIRST attached image is the finished, approved walk sprite sheet of this girl. Redraw EXACTLY the same sheet — same grid 4 rows × 3 columns, same frame positions, same poses, same size, same pixel scale, same face, same long chestnut hair — with ONE change: her outfit. The LAST attached image is a photo used ONLY as the clothing reference: take the dress of the girl on the right (ignore the man, the phone and the room). She wears that short flared dress: ivory white with a soft blue-grey toile floral print (simplified to a few scattered blue-grey pixel clusters), small collar, a row of tiny buttons, long puffy sleeves gathered at the wrists, a belt tied at the waist, skirt ending above the knees, bare legs, cream-white shoes. No coat, no jeans, no phone, no bag. Keep row order: DOWN, LEFT, RIGHT, UP (back view — dress seen from behind, hair falls over it). Simple readable pixel art, every art-pixel a big crisp square, 1-pixel dark outline, no anti-aliasing, no blur, no text, no grid lines. Background: perfectly flat solid pure magenta #FF00FF."
+}

@@ -8,6 +8,7 @@ who, src = sys.argv[1], sys.argv[2]
 SHORTEN = int(sys.argv[3]) if len(sys.argv) > 3 and sys.argv[3].isdigit() else 0  # убрать N строк корпуса/ног (Рома ниже Нуркена)
 # --eyes y0:y1:x0:x1 — глаза кадра «стоит, лицом к нам» заменить глазами из кадра шага (генератор их портит)
 EYES = next((tuple(map(int, v.split(':'))) for k, v in zip(sys.argv, sys.argv[1:]) if k == '--eyes'), None)
+LOCAL = '--local' in sys.argv  # подгонять пиксельную сетку отдельно для каждого кадра
 im = Image.open(src).convert('RGB'); a = np.asarray(im).astype(int)
 r, g, b = a[..., 0], a[..., 1], a[..., 2]
 m = ~((r > 150) & (b > 150) & (g < 130))
@@ -44,6 +45,11 @@ def phase(lo, ax):
 PX, PY = phase(0, 1), phase(0, 0)
 out = []
 for (x0, y0, x1, y1) in frames:
+    if LOCAL:  # сетка своя у каждого кадра (у генератора она плывёт между колонками)
+        sub = a[y0:y1, x0:x1].mean(-1)
+        lx, ly = np.abs(np.diff(sub, axis=1)).sum(0), np.abs(np.diff(sub, axis=0)).sum(1)
+        PX = x0 + (int(np.argmax([lx[o::S].sum() for o in range(S)])) + 1) % S
+        PY = y0 + (int(np.argmax([ly[o::S].sum() for o in range(S)])) + 1) % S
     gx0 = PX + ((x0 - PX) // S) * S; gy0 = PY + ((y0 - PY) // S) * S
     W = int(np.ceil((x1 - gx0) / S)); H = int(np.ceil((y1 - gy0) / S))
     f = np.zeros((H, W, 4), np.uint8)
