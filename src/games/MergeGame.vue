@@ -10,6 +10,7 @@ import LevelShell from './shared/LevelShell.vue';
 import { useLevels } from './shared/useLevels.js';
 import { bayer, makeCanvas, glow } from '../pixel/util.js';
 import { store } from '../store.js';
+import { findEgg } from '../data/eggs.js';
 
 const emit = defineEmits(['win', 'exit']);
 const W = 162, H = 288;
@@ -67,7 +68,7 @@ function merge(a, b) {
   items.push(it);
   for (let i = 0; i < 6 + t; i++) { const k = Math.random() * 6.28; sparks.push({ x: it.x, y: it.y, vx: Math.cos(k) * (20 + t * 4), vy: Math.sin(k) * (20 + t * 4), t: .5, c: T[t][2] }); }
   if (t > hud.best) { hud.best = t; if (t >= 5) say(`Новая игрушка: ${T[t][0]}!`); }
-  if (t === 10) say('Сердце R♥N! Ты лучшая ♥', 2500);
+  if (t === 10) say(findEgg('bigheart') ? 'Пасхалка! Сердце R♥N ♥' : 'Сердце R♥N! Ты лучшая ♥', 2500);
   if (!g.ui.endless && t >= g.L().goal && !done) win();
 }
 function win() {

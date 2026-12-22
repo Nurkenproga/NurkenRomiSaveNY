@@ -14,6 +14,7 @@ const ORN = {
   photo: ['..k..', 'wwwww', 'wpqpw', 'wqppw', 'wwwww'],
   gingerbread: ['.ooo.', '.wow.', 'ooooo', '.ooo.', '.o.o.'],
   cabin: ['..k..', '..k..', 'ooooo', 'owwwo', 'ooooO'],
+  cat: ['o...o', 'ooooo', 'okoko', 'ooooo', '.OOO.'],
   mandarin: ['..g.', '.oo.', 'owoo', 'oooO', '.OO.'],
   cup: ['wwww.', 'oooow', 'oooo.', 'oooo.', '.OO..'],
   plane: ['..o..', '.ooo.', 'ooooo', '..o..', '.ooo.']

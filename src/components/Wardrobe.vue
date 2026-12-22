@@ -1,18 +1,21 @@
 <script setup>
-// Гардероб: Рома крутится на подиуме, наряды открываются секретами в играх.
-import { ref, onMounted, onBeforeUnmount, watch } from 'vue';
+// Гардероб на двоих: герой крутится на подиуме, наряды открываются секретами, звёздами и играми.
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
 import { store } from '../store.js';
 import { OUTFITS, outfitOpen } from '../data/outfits.js';
 import { drawHero, setLook, hasLook } from '../pixel/walker.js';
 
 const emit = defineEmits(['close']);
-const list = OUTFITS.roma.filter(o => hasLook('roma', o.id));
+const who = ref('roma');
+const list = computed(() => OUTFITS[who.value].filter(o => hasLook(who.value, o.id)));
+const worn = o => (store.look[who.value] || 'walk') === o.id;
+function tab(w) { who.value = w; hint.value = ''; }
 const unlocked = outfitOpen;
 const hint = ref('');
 
 function wear(o) {
   if (!unlocked(o)) { hint.value = o.hint || 'Этот наряд спрятан в одной из игр…'; return; }
-  hint.value = ''; store.look = { ...store.look, roma: o.id }; setLook('roma', o.id);
+  hint.value = ''; store.look = { ...store.look, [who.value]: o.id }; setLook(who.value, o.id);
 }
 
 const cv = ref(null);
@@ -24,7 +27,7 @@ onMounted(() => {
     ctx.clearRect(0, 0, 48, 56);
     ctx.fillStyle = '#2a1d52'; ctx.beginPath(); ctx.ellipse(24, 50, 18, 4, 0, 0, 6.29); ctx.fill();
     ctx.fillStyle = '#4a3a80'; ctx.fillRect(10, 49, 28, 1);
-    drawHero(ctx, 'roma', dirs[Math.floor(t / 900) % 4], 1, 24, 50, 1);
+    drawHero(ctx, who.value, dirs[Math.floor(t / 900) % 4], 1, 24, 50, 1);
     raf = requestAnimationFrame(loop);
   };
   raf = requestAnimationFrame(loop);
@@ -35,12 +38,16 @@ onBeforeUnmount(() => cancelAnimationFrame(raf));
 <template>
   <div class="wr" @click.self="emit('close')">
     <div class="panel">
-      <div class="h">Гардероб Ромы</div>
+      <div class="h">Гардероб</div>
+      <div class="tabs">
+        <button :class="{ on: who === 'roma' }" @click="tab('roma')">Рома</button>
+        <button :class="{ on: who === 'nurken' }" @click="tab('nurken')">Нуркен</button>
+      </div>
       <canvas ref="cv" class="pod"></canvas>
       <div class="items">
-        <button v-for="o in list" :key="o.id" class="it" :class="{ on: store.look.roma === o.id, locked: !unlocked(o) }" @click="wear(o)">
+        <button v-for="o in list" :key="o.id" class="it" :class="{ on: worn(o), locked: !unlocked(o) }" @click="wear(o)">
           <span>{{ unlocked(o) ? o.name : '???' }}</span>
-          <b><PixText :t="store.look.roma === o.id ? '✓' : unlocked(o) ? '' : '🔒'" /></b>
+          <b><PixText :t="worn(o) ? '✓' : unlocked(o) ? '' : '🔒'" /></b>
         </button>
       </div>
       <p v-if="hint" class="hint"><PixText :t="hint" /></p>
@@ -57,6 +64,9 @@ onBeforeUnmount(() => cancelAnimationFrame(raf));
   padding: 1.2em 1em; text-align: center; font-size: clamp(8px, 2.4vmin, 12px); color: #efe6ff;
 }
 .h { color: #ffd86b; font-size: 1.4em; text-shadow: 0 2px 0 #6e1a26; }
+.tabs { display: flex; gap: .5em; margin-top: .9em; }
+.tabs button { flex: 1; font: inherit; padding: .7em; background: #1e1440; color: #9a8cc8; border: 2px solid #4a3a80; cursor: pointer; }
+.tabs button.on { color: #ffd86b; border-color: #f2c46b; }
 .pod { width: 46%; image-rendering: pixelated; margin: .6em auto; display: block; }
 .items { display: flex; flex-direction: column; gap: .5em; }
 .it { font: inherit; display: flex; justify-content: space-between; padding: .8em 1em; background: #1e1440; color: #efe6ff; border: 2px solid #4a3a80; cursor: pointer; }

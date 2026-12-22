@@ -1,6 +1,6 @@
 <script setup>
 // Главный экран: комната, ёлка, окно с Алматы. Счётчик до встречи и кнопка календаря.
-import { ref, computed } from 'vue';
+import { ref, computed, onBeforeUnmount } from 'vue';
 import PixelStage from '../components/PixelStage.vue';
 import { createRoom, ROOM_W, ROOM_H } from '../scenes/room.js';
 import { store } from '../store.js';
@@ -12,6 +12,7 @@ import Rewards from '../components/Rewards.vue';
 import StarsRow from '../components/StarsRow.vue';
 import { MILESTONES, totalStars, couponOpen } from '../data/rewards.js';
 import { GAMES } from '../games/index.js';
+import { findEgg } from '../data/eggs.js';
 
 const emit = defineEmits(['intro', 'calendar']);
 const room = createRoom();
@@ -47,6 +48,21 @@ function nextOutfit(name) {
   store.outfit = { ...store.outfit, [name]: list[(i + 1) % list.length].id };
 }
 const toast = ref('');
+let toastT = 0;
+function say(s, ms = 2400) { toast.value = s; clearTimeout(toastT); toastT = setTimeout(() => toast.value = '', ms); }
+onBeforeUnmount(() => clearTimeout(toastT));
+// --- пасхалки комнаты: тапы по сцене (src/data/eggs.js) ---
+const POKES = ['Нуркен: Ой!', 'Нуркен: Щекотно!', 'Нуркен: Ну Ром…', 'Нуркен: Я вообще-то занят. Скучаю по тебе', 'Нуркен: Ещё раз — и обниму', 'Нуркен: Всё, иду обнимать!'];
+let pets = 0, pokes = 0;
+function tapRoom(e) {
+  const r = e.currentTarget.getBoundingClientRect();
+  const hit = room.tap((e.clientX - r.left) / r.width * ROOM_W, (e.clientY - r.top) / r.height * ROOM_H);
+  if (hit === 'cat') { pets++; pets >= 5 && findEgg('purr') ? say('Пасхалка! Мурчалка: котик теперь твой ♥', 3000) : say(pets % 2 ? 'Мур…' : 'Мррр-мяу!', 1200); }
+  if (hit === 'nurken') { pokes++; pokes >= 7 && findEgg('poke') ? say('Пасхалка! Нуркен сдаётся: его бомбер — в «нарядах»', 3400) : say(POKES[(pokes - 1) % POKES.length], 1600); }
+  if (hit === 'roma') say('Это ты. Красивая ♥', 1600);
+  if (hit === 'moon') findEgg('wish') ? say('Пасхалка! Звезда упала — загадай желание ✦', 3200) : say('Загадай ещё одно ✦', 1600);
+  if (hit === 'lamp-off') findEgg('lamp') ? say('Пасхалка! Видишь сердце на небе?', 3200) : say('Наше созвездие ♥', 1600);
+}
 const devOpen = ref(false);
 const wardrobe = ref(false);
 const rewards = ref(false);
@@ -58,7 +74,7 @@ const fresh = computed(() => MILESTONES.some(m => stars.value >= m.stars && !sto
 
 <template>
   <div class="stage">
-    <PixelStage :width="ROOM_W" :height="ROOM_H" :draw="draw" />
+    <PixelStage :width="ROOM_W" :height="ROOM_H" :draw="draw" @pointerdown="tapRoom" />
     <div class="hud-top">
       <div class="counter" v-if="!store.final">
         <span class="big">{{ daysLeft }}</span> {{ plural(daysLeft) }} до встречи
@@ -116,7 +132,7 @@ const fresh = computed(() => MILESTONES.some(m => stars.value >= m.stars && !sto
 .side.off .ic { color: #6a5f90; }
 .side.on { border-color: #ff8ab8; color: #ffc2da; }
 .hud-bottom { position: absolute; bottom: 3%; left: 0; right: 0; display: flex; justify-content: center; }
-.toast { position: absolute; bottom: 13%; left: 8%; right: 8%; text-align: center; font-size: clamp(7px, 2.2vmin, 11px); background: rgba(8,8,26,.9); padding: 1em; border: 2px solid #cfe0ff; line-height: 1.6; }
+.toast { pointer-events: none; position: absolute; bottom: 13%; left: 8%; right: 8%; text-align: center; font-size: clamp(7px, 2.2vmin, 11px); background: rgba(8,8,26,.9); padding: 1em; border: 2px solid #cfe0ff; line-height: 1.6; }
 .dev {
   position: absolute; left: 3%; right: 3%; bottom: 12%; background: rgba(0, 0, 0, .78); border: 2px dashed #5cff9b;
   padding: .8em; font-size: 8px; color: #5cff9b; display: flex; flex-direction: column; gap: .7em;

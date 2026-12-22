@@ -13,7 +13,7 @@ export const DAYS = [
   { n: 7,  date: '2026-12-26', title: 'Насколько ты знаешь нас', ornament: { type: 'heart', color: '#e0384f' } },
   { n: 8,  date: '2026-12-27', title: 'Снежки',        ornament: { type: 'ball', color: '#4f8fe0' } },
   { n: 9,  date: '2026-12-28', title: 'Снеговик',               ornament: { type: 'snowflake', color: '#9fd8ff' } },
-  { n: 10, date: '2026-12-29', title: 'Найди отличия',       ornament: { type: 'cabin', color: '#e0384f' } },
+  { n: 10, date: '2026-12-29', title: 'Котопоезд',           ornament: { type: 'cat', color: '#f2a65a' } },
   { n: 11, date: '2026-12-30', title: 'Ёлочные шары',             ornament: { type: 'ball', color: '#f4f4f8' } },
   { n: 12, date: '2026-12-31', title: 'Салют',                ornament: { type: 'star', color: '#f2c14e' } },
   { n: 13, date: '2027-01-01', title: 'Мандарины',               ornament: { type: 'mandarin', color: '#ff8a2a' } },

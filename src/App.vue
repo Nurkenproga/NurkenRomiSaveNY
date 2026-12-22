@@ -12,7 +12,7 @@ import { setLook } from './pixel/walker.js';
 import { OUTFITS, outfitOpen } from './data/outfits.js';
 
 // надеть сохранённый наряд, если он открыт
-{ const o = OUTFITS.roma.find(x => x.id === store.look.roma); if (outfitOpen(o)) setLook('roma', o.id); }
+for (const who of ['roma', 'nurken']) { const o = OUTFITS[who].find(x => x.id === store.look[who]); if (outfitOpen(o)) setLook(who, o.id); }
 
 
 // заставка показывается всегда; комикс — только в первый раз

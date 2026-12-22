@@ -10,6 +10,7 @@ import { useLevels } from './shared/useLevels.js';
 import { bayer, makeCanvas, glow } from '../pixel/util.js';
 import { drawHero } from '../pixel/walker.js';
 import { store } from '../store.js';
+import { findEgg } from '../data/eggs.js';
 
 const emit = defineEmits(['win', 'exit']);
 const W = 162, H = 288, N = 4;
@@ -105,6 +106,8 @@ function stuck() {
 function tapTile(x) {
   if (x.kind !== 'phone' || g.ui.phase !== 'play') return;
   x.gone = true; tiles.value = [...tiles.value]; setTimeout(() => { tiles.value = live(); }, 130);
+  g.save.msgs = (g.save.msgs || 0) + 1; // пасхалка «На связи»: 7 прочитанных сообщений за всё время
+  if (g.save.msgs >= 7 && findEgg('chat')) return say('Пасхалка! 7 сообщений прочитано ♥', 2400);
   say('Нуркен: ' + MSGS[Math.floor(Math.random() * MSGS.length)], 1800);
 }
 function coffee() {

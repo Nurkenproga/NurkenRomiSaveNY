@@ -51,8 +51,9 @@ const SEMI = { C: 0, 'C#': 1, D: 2, 'D#': 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8,
 const freq = n => { const m = n.match(/^([A-G][#b]?)(\d)$/); return 440 * 2 ** ((SEMI[m[1]] + (+m[2] + 1) * 12 - 69) / 12); };
 const parse = s => s.trim().split(/\s+/).map(x => { const [n, d] = x.split(':'); return { f: n === 'R' ? 0 : freq(n), d: +d }; });
 
+let hushed = false; // игра сама играет мелодию — фоновый плейлист молчит
 let ac = null, master = null, bus = null, timer = 0, track = 0;
-function tone(f, t0, dur, type, vol) {
+function tone(f, t0, dur, type, vol, out = bus) {
   if (!f) return;
   const o = ac.createOscillator(), g = ac.createGain();
   o.type = type; o.frequency.value = f;
@@ -60,7 +61,7 @@ function tone(f, t0, dur, type, vol) {
   g.gain.linearRampToValueAtTime(vol, t0 + 0.01);
   g.gain.setTargetAtTime(vol * 0.55, t0 + 0.04, 0.08);
   g.gain.setTargetAtTime(0, t0 + Math.max(0.05, dur * 0.85), 0.03);
-  o.connect(g); g.connect(bus); o.start(t0); o.stop(t0 + dur + 0.2);
+  o.connect(g); g.connect(out); o.start(t0); o.stop(t0 + dur + 0.2);
 }
 // бубенчик на сильную долю — шум с быстрым затуханием
 let noise = null;
@@ -77,6 +78,7 @@ function bell(t0) {
 function playTrack() {
   clearTimeout(timer);
   if (bus) { const old = bus; old.gain.setTargetAtTime(0, ac.currentTime, 0.05); setTimeout(() => old.disconnect(), 500); }
+  if (hushed) { bus = null; return; }
   bus = ac.createGain(); bus.connect(master);
   const tr = T[ORDER[track]], beat = 60 / tr.bpm, t0 = ac.currentTime + 0.15;
   let t = t0;
@@ -112,3 +114,18 @@ export function playSong(id) {
   if (!ac) start(); else if (ac.state !== 'running') ac.resume().then(playTrack); else playTrack();
 }
 export const trackName = () => T[ORDER[track]].name;
+
+// --- для ритм-игры («Салют») ---
+export const songNotes = id => parse(T[id].mel);
+export function hushMusic(on) {
+  hushed = on;
+  if (ac && ac.state === 'running' && store.music) playTrack();
+}
+// одна нота по тапу; если музыка выключена кнопкой — молчим
+export function playNote(f, dur = 0.3) {
+  if (!store.music) return;
+  if (!ac) start();
+  if (!ac || ac.state !== 'running') return;
+  tone(f, ac.currentTime + 0.005, dur, 'square', 0.1, master);
+  tone(f / 2, ac.currentTime + 0.005, dur, 'triangle', 0.14, master);
+}

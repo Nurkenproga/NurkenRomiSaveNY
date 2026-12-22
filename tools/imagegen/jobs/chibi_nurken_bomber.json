@@ -1,0 +1,14 @@
+{
+  "provider": "gemini",
+  "model": "gemini-nano-banana-3",
+  "style": "style.txt",
+  "aspect": "4:3",
+  "size": "2K",
+  "n": 3,
+  "refs": [
+    "art/drafts/chibi_nurken/2026-12-18T21-35-33-2.jpg",
+    "src/assets/characters/nurken_portrait.jpg",
+    "tools/refs/outfits/couple_toile_dress_bomber.jpg"
+  ],
+  "prompt": "The FIRST attached image is the finished, approved walk sprite sheet of this young man. Redraw EXACTLY the same sheet — same grid 4 rows × 3 columns, same frame positions, same poses, same size, same pixel scale, same face, same black hair — with ONE change: his outfit. The LAST attached image is a photo used ONLY as the clothing reference: take the clothes of the man on the left (ignore the girl, the phone and the room). He wears an open camel-tan suede bomber jacket with ribbed hem and cuffs over a plain white t-shirt (a tiny light-blue pixel mark on the chest), very wide loose black trousers, white-and-beige sneakers. Keep row order: DOWN, LEFT, RIGHT, UP (back view — bomber seen from behind). Simple readable pixel art, every art-pixel a big crisp square, 1-pixel dark outline, no anti-aliasing, no blur, no text, no grid lines. Background: perfectly flat solid pure magenta #FF00FF."
+}

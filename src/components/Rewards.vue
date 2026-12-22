@@ -1,5 +1,5 @@
 <script setup>
-// Окно «Награды за звёзды»: общий счёт ★, подарки на отметках (src/data/rewards.js) и купон за все игры на ★★★.
+// Окно «Награды»: вкладка «пасхалки» (src/data/eggs.js) и вкладка «звёзды» — общий счёт ★, подарки на отметках (src/data/rewards.js) и купон за все игры на ★★★.
 import { ref, computed } from 'vue';
 import { store } from '../store.js';
 import StarsRow from './StarsRow.vue';
@@ -7,6 +7,7 @@ import { MILESTONES, COUPON, totalStars, perfectCount, couponOpen } from '../dat
 import { GAMES } from '../games/index.js';
 import { setLook, hasLook } from '../pixel/walker.js';
 import { playSong } from '../audio/music.js';
+import { EGGS, EGG_NOTE, hasEgg, eggCount } from '../data/eggs.js';
 
 const emit = defineEmits(['close']);
 const gameDays = Object.keys(GAMES).map(Number);
@@ -16,6 +17,8 @@ const next = computed(() => MILESTONES.find(m => m.stars > stars.value));
 const prev = computed(() => [...MILESTONES].reverse().find(m => m.stars <= stars.value)?.stars || 0);
 const open = ref('');
 const showCoupon = ref(false);
+const tab = ref('stars');
+const eggs = computed(eggCount);
 const did = ref('');
 
 // всё открытое — «увидено» (гасит значок на кнопке в комнате)
@@ -31,7 +34,28 @@ function act(m) {
 <template>
   <div class="wr" @click.self="emit('close')">
     <div class="panel">
-      <div class="h">Награды за звёзды</div>
+      <div class="h">Награды</div>
+      <div class="tabs">
+        <button :class="{ on: tab === 'stars' }" @click="tab = 'stars'">звёзды {{ stars }}</button>
+        <button :class="{ on: tab === 'eggs' }" @click="tab = 'eggs'">пасхалки {{ eggs }}/{{ EGGS.length }}</button>
+      </div>
+      <template v-if="tab === 'eggs'">
+        <p class="dim">Тапни на «???», чтобы увидеть подсказку</p>
+        <div class="items">
+          <template v-for="e in EGGS" :key="e.id">
+            <button class="it" :class="{ locked: !hasEgg(e.id), on: open === e.id }" @click="open = open === e.id ? '' : e.id">
+              <span class="t">{{ hasEgg(e.id) ? e.name : '???' }}</span><b><PixIcon :n="hasEgg(e.id) ? 'spark' : 'bulb'" /></b>
+            </button>
+            <p v-if="open === e.id" :class="hasEgg(e.id) ? 'paper' : 'hint'">{{ hasEgg(e.id) ? e.text : e.hint }}</p>
+          </template>
+          <div v-if="eggs === EGGS.length" class="paper">
+            <p v-for="(l, i) in EGG_NOTE.text.split('\n')" :key="i"><PixText :t="l" /></p>
+            <p class="sign">— {{ EGG_NOTE.sign }}</p>
+          </div>
+          <p v-else class="dim small">Найдёшь все — откроется ещё одна записка</p>
+        </div>
+      </template>
+      <template v-else>
       <div class="total"><StarsRow :n="1" :of="1" /> {{ stars }}</div>
       <div v-if="next" class="bar"><i :style="{ width: ((stars - prev) / (next.stars - prev) * 100) + '%' }"></i></div>
       <p class="dim">{{ next ? `до следующей награды — ${next.stars - stars} зв.` : 'все награды за звёзды собраны!' }}</p>
@@ -58,6 +82,7 @@ function act(m) {
         </button>
         <p class="dim small">Пройди все игры на 3 звезды на каждом уровне. Идеальных игр: {{ perfectCount() }}/22</p>
       </div>
+      </template>
       <button class="btn gold" @click="emit('close')">Готово</button>
     </div>
 
@@ -80,6 +105,11 @@ function act(m) {
   padding: 1.2em 1em; text-align: center; font-size: clamp(8px, 2.4vmin, 12px); color: #efe6ff;
 }
 .h { color: #ffd86b; font-size: 1.4em; text-shadow: 0 2px 0 #6e1a26; }
+.tabs { display: flex; gap: .5em; margin: .9em 0 .3em; }
+.tabs button { flex: 1; font: inherit; font-size: .9em; padding: .8em .3em; background: #1e1440; color: #9a8cc8; border: 2px solid #4a3a80; cursor: pointer; }
+.tabs button.on { color: #ffd86b; border-color: #f2c46b; }
+.hint { margin: 0; padding: .6em .8em; line-height: 1.7; color: #f2c46b; text-align: left; }
+p.paper { margin: 0; }
 .total { font-size: 2.2em; color: #ffd86b; margin: .5em 0 .4em; }
 .bar { height: .7em; background: #05030c; border: 2px solid #4a3a80; margin: 0 1em; }
 .bar i { display: block; height: 100%; background: #f2c46b; }

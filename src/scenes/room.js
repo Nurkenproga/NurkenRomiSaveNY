@@ -124,11 +124,32 @@ export function createRoom() {
   }
 
   const fireworks = [];
+  // --- пасхалки: лампа, падающая звезда, кот, щекотка (src/data/eggs.js) ---
+  let lampOff = false, comet = 0, last = { withRoma: false };
+  const hearts = [], hop = { nurken: 0, roma: 0 };
+  const love = (x, y, n = 3) => { for (let i = 0; i < n; i++) hearts.push({ x: x + (i - (n - 1) / 2) * 7, y: y - (i % 2) * 4, t: 1.2 }); };
+  const HSTARS = [[46, 60], [38, 52], [33, 44], [35, 37], [41, 36], [46, 41], [51, 36], [57, 37], [59, 44], [54, 52]];
+  // тап по сцене: что задели — 'lamp-off' | 'lamp-on' | 'moon' | 'cat' | 'nurken' | 'roma' | null
+  function tap(x, y) {
+    if (x < 24 && y > 128 && y < 170) { lampOff = !lampOff; return lampOff ? 'lamp-off' : 'lamp-on'; }
+    if (Math.hypot(x - 119, y - 33) < 13) { if (!comet) comet = 0.001; return 'moon'; }
+    if (x > 59 && x < 79 && y > 241 && y < 256) { love(69, 242, 2); return 'cat'; }
+    for (const [w, who] of [[walkR, 'roma'], [walkN, 'nurken']]) {
+      if (who === 'roma' && !last.withRoma) continue;
+      const s = w.st;
+      if (Math.abs(x - s.x) < 16 && y < s.y && y > s.y - 82) {
+        hop[who] = 0.3; s.walking = false; s.wait = 2.5; s.dir = 'down';
+        love(s.x, s.y - 86, who === 'roma' ? 3 : 1); return who;
+      }
+    }
+    return null;
+  }
 
   return {
+    tap,
     draw(ctx, { done, final, outfit, blink, bob, romaHere }, t, dt) {
       const up = roomUpgrades(done, final);
-      const withRoma = up.roma || romaHere;
+      const withRoma = up.roma || romaHere; last.withRoma = withRoma;
       ctx.drawImage(bg, 0, 0);
 
       // --- окно: Алматы + снег + салют ---
@@ -144,6 +165,13 @@ export function createRoom() {
           ctx.globalAlpha = 1;
         }
         for (let i = fireworks.length - 1; i >= 0; i--) if (fireworks[i].life > 1.3) fireworks.splice(i, 1);
+      }
+      if (comet) {
+        comet += dt / 1.1;
+        const cx = 118 - comet * 95, cy = 26 + comet * 42;
+        for (let i = 0; i < 16; i++) { ctx.globalAlpha = Math.max(0, 1 - i / 16); px(ctx, i < 3 ? '#ffffff' : '#ffe7a0', Math.round(cx + i * 1.6), Math.round(cy - i * 0.7), i < 2 ? 2 : 1, i < 2 ? 2 : 1); }
+        ctx.globalAlpha = 1; glow(ctx, cx, cy, 10, '#ffe7a0', 0.6);
+        if (comet > 1) comet = 0;
       }
       ctx.translate(WIN.x, WIN.y);
       drawSnow(ctx, snow, dt, WIN.w, WIN.h);
@@ -221,10 +249,26 @@ export function createRoom() {
       ctx.save(); ctx.globalAlpha = 0.35; ctx.fillStyle = '#05030c';
       for (const w of heroes) { ctx.beginPath(); ctx.ellipse(w.st.x, w.st.y - 1, 15, 3, 0, 0, 6.29); ctx.fill(); }
       ctx.restore();
-      heroes.sort((p, q) => p.st.y - q.st.y).forEach(w => w.draw(ctx));
+      heroes.sort((p, q) => p.st.y - q.st.y).forEach(w => {
+        const who = w.st.who, y0 = w.st.y; hop[who] = Math.max(0, hop[who] - dt);
+        w.st.y = y0 - Math.sin(hop[who] / 0.3 * Math.PI) * 5; w.draw(ctx); w.st.y = y0;
+      });
+      for (const h of hearts) {
+        h.t -= dt; h.y -= dt * 12; ctx.globalAlpha = Math.max(0, Math.min(1, h.t * 2));
+        const x = Math.round(h.x), y = Math.round(h.y); px(ctx, '#ff5a8a', x - 2, y, 2, 2); px(ctx, '#ff5a8a', x + 1, y, 2, 2); px(ctx, '#ff5a8a', x - 2, y + 1, 5, 1); px(ctx, '#ff5a8a', x - 1, y + 2, 3, 1); px(ctx, '#ff5a8a', x, y + 3);
+      }
+      ctx.globalAlpha = 1;
+      for (let i = hearts.length - 1; i >= 0; i--) if (hearts[i].t <= 0) hearts.splice(i, 1);
 
       // тёплый свет торшера и общая виньетка
-      glow(ctx, 10, 148, 70, '#ffb35c', 0.28);
+      if (!lampOff) glow(ctx, 10, 148, 70, '#ffb35c', 0.28);
+      else {
+        // темнеет вся комната, а в окне проступает созвездие-сердце
+        ctx.save(); ctx.fillStyle = 'rgba(4,3,18,.5)'; ctx.beginPath(); ctx.rect(0, 0, ROOM_W, ROOM_H); ctx.rect(WIN.x, WIN.y, WIN.w, WIN.h); ctx.fill('evenodd'); ctx.restore();
+        ctx.fillStyle = 'rgba(180,200,255,.45)';
+        HSTARS.forEach((p, i) => { const q = HSTARS[(i + 1) % HSTARS.length], n = Math.max(Math.abs(q[0] - p[0]), Math.abs(q[1] - p[1])); for (let k = 0; k < n; k += 2) ctx.fillRect(Math.round(p[0] + (q[0] - p[0]) * k / n), Math.round(p[1] + (q[1] - p[1]) * k / n), 1, 1); });
+        HSTARS.forEach(([x, y], i) => { glow(ctx, x + 0.5, y + 0.5, 6, '#ff9ac0', 0.5 + 0.3 * Math.sin(t * 3 + i)); px(ctx, '#ffffff', x, y - 1, 1, 3); px(ctx, '#ffffff', x - 1, y, 3, 1); });
+      }
       glow(ctx, 110, 180, 75, '#ffcf8a', up.garland ? 0.14 : 0.04);
       const v = ctx.createRadialGradient(ROOM_W / 2, ROOM_H * 0.48, ROOM_H * 0.25, ROOM_W / 2, ROOM_H * 0.5, ROOM_H * 0.75);
       v.addColorStop(0, 'rgba(5,4,15,0)'); v.addColorStop(1, 'rgba(5,4,15,0.55)');
