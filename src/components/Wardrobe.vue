@@ -3,31 +3,37 @@
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
 import { store } from '../store.js';
 import { OUTFITS, outfitOpen } from '../data/outfits.js';
+import { sfx } from '../audio/sfx.js';
 import { drawHero, setLook, hasLook } from '../pixel/walker.js';
 
 const emit = defineEmits(['close']);
 const who = ref('roma');
 const list = computed(() => OUTFITS[who.value].filter(o => hasLook(who.value, o.id)));
 const worn = o => (store.look[who.value] || 'walk') === o.id;
-function tab(w) { who.value = w; hint.value = ''; }
+let turn = 0, sparks = []; // turn — когда повернулся лицом; блёстки при переодевании
+function tab(w) { who.value = w; hint.value = ''; turn = performance.now(); }
 const unlocked = outfitOpen;
 const hint = ref('');
 
 function wear(o) {
   if (!unlocked(o)) { hint.value = o.hint || 'Этот наряд спрятан в одной из игр…'; return; }
   hint.value = ''; store.look = { ...store.look, [who.value]: o.id }; setLook(who.value, o.id);
+  turn = performance.now(); sfx('star', 5); sparks = Array.from({ length: 18 }, (_, i) => ({ a: i * .349, r: 6 + Math.random() * 14, c: ['#ffd86b', '#ffffff', '#ff8ab8'][i % 3] }));
 }
 
 const cv = ref(null);
 let raf = 0;
 onMounted(() => {
-  const c = cv.value, ctx = c.getContext('2d'); c.width = 48; c.height = 56;
-  const dirs = ['down', 'left', 'up', 'right'];
+  const W = 40, H = 50, c = cv.value, ctx = c.getContext('2d'); c.width = W; c.height = H; turn = performance.now();
   const loop = t => {
-    ctx.clearRect(0, 0, 48, 56);
-    ctx.fillStyle = '#2a1d52'; ctx.beginPath(); ctx.ellipse(24, 50, 18, 4, 0, 0, 6.29); ctx.fill();
-    ctx.fillStyle = '#4a3a80'; ctx.fillRect(10, 49, 28, 1);
-    drawHero(ctx, who.value, dirs[Math.floor(t / 900) % 4], 1, 24, 50, 1);
+    // лицом к нам — дольше, потом оборот
+    const k = Math.max(0, t - turn) % 5000, dir = k < 2600 ? 'down' : ['left', 'up', 'right'][Math.min(2, Math.floor((k - 2600) / 800))];
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = '#2a1d52'; for (let y = -3; y <= 3; y++) { const q = Math.round(17 * Math.sqrt(1 - (y / 4) ** 2)); ctx.fillRect(20 - q, 46 + y, q * 2, 1); }
+    ctx.fillStyle = '#4a3a80'; ctx.fillRect(7, 45, 26, 1);
+    const e = (t - turn) / 700, hop = sparks.length && e < .4 ? Math.round(Math.sin(e / .4 * Math.PI) * 2) : 0;
+    drawHero(ctx, who.value, dir, 1, 20, 47 - hop, 1);
+    if (sparks.length) { if (e > 1) sparks = []; for (const p of sparks) { ctx.globalAlpha = 1 - e; ctx.fillStyle = p.c; ctx.fillRect(Math.round(20 + Math.cos(p.a) * p.r * (.5 + e)), Math.round(26 + Math.sin(p.a) * p.r * (.6 + e)), 1, 1); } ctx.globalAlpha = 1; }
     raf = requestAnimationFrame(loop);
   };
   raf = requestAnimationFrame(loop);

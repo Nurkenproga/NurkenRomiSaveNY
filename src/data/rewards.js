@@ -10,7 +10,7 @@ export const MILESTONES = [
   { id: 'note30', stars: 30, kind: 'note', title: 'Секретная записка',
     text: 'Ты набрала 30 звёзд — а я всё это время набирал причины тебя любить.\nСпойлер: их больше.',
     sign: 'твой Нуркенчик' },
-  { id: 'sweater', stars: 60, kind: 'outfit', outfit: 'walk_sweater', title: 'Свитер с оленями',
+  { id: 'sweater', stars: 60, kind: 'outfit', outfit: 'walk_sweater', title: 'Свитер с сердечком',
     text: 'Новый наряд уже в гардеробе — самый уютный.' },
   { id: 'song', stars: 100, kind: 'song', title: 'Секретная песня',
     text: '«Auld Lang Syne» — главная новогодняя песня. Теперь она играет в плейлисте.' }
