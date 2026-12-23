@@ -8,7 +8,9 @@ import { reactive, onBeforeUnmount } from 'vue';
 import PixelStage from '../components/PixelStage.vue';
 import LevelShell from './shared/LevelShell.vue';
 import { useLevels } from './shared/useLevels.js';
-import { bayer, makeCanvas, glow } from '../pixel/util.js';
+import { bayer, makeSnow, drawSnow, mulberry } from '../pixel/util.js';
+import { box, canvas, digits, gradient, put, strip } from './shared/kit.js';
+import { BULB, light, garland, catSit } from './shared/decor.js';
 import { store } from '../store.js';
 import { sfx } from '../audio/sfx.js';
 import { findEgg } from '../data/eggs.js';
@@ -34,14 +36,14 @@ const LEVELS = [
 ];
 
 const hud = reactive({ drops: 0, best: 1, next: 1, msg: '', score: 0 });
-let items = [], sparks = [], cur = 1, aimX = 81, cool = 0, dangerT = 0, catT = 0, paw = 0, pawSide = 1, done = false, winT = 0, msgT = 0, uid = 1;
+let items = [], sparks = [], rings = [], floats = [], chain = 0, chainT = 0, shake = 0, cur = 1, aimX = 81, cool = 0, dangerT = 0, catT = 0, paw = 0, pawSide = 1, done = false, winT = 0, msgT = 0, uid = 1;
 
 function rollTier() {                                 // что падает: мелочь, иногда покрупнее
   const top = Math.min(4, Math.max(2, hud.best - 1)), r = Math.random();
   return r < .38 ? 1 : r < .68 ? 2 : r < .88 || top < 4 ? Math.min(3, top) : 4;
 }
 function reset() {
-  clearTimeout(winT); items = []; sparks = []; done = false; dangerT = 0; paw = 0;
+  clearTimeout(winT); items = []; sparks = []; rings = []; floats = []; chain = 0; chainT = 0; shake = 0; done = false; dangerT = 0; paw = 0;
   catT = 9 + Math.random() * 4; cool = 0; aimX = 81;
   Object.assign(hud, { drops: 0, best: 1, msg: '', score: 0 });
   cur = rollTier(); hud.next = rollTier();
@@ -57,7 +59,7 @@ const clampX = (x, r) => Math.max(L0 + r, Math.min(R0 - r, x));
 function drop() {
   if (g.ui.phase !== 'play' || done || cool > 0) return;
   const r = T[cur][1];
-  items.push({ id: uid++, x: clampX(aimX, r), y: DROP_Y, vx: 0, vy: 30, r, t: cur, age: 0 });
+  items.push({ id: uid++, x: clampX(aimX, r), y: DROP_Y, vx: 0, vy: 30, r, t: cur, age: 0, rot: 0, pop: 0 });
   hud.drops++; cool = .45; sfx('drop');
   cur = hud.next; hud.next = rollTier();
 }
@@ -65,8 +67,10 @@ function merge(a, b) {
   const t = a.t + 1, r = T[t][1];
   a.dead = b.dead = true; sfx('merge', t);
   hud.score += t * (t + 1) / 2;                      // очки: 1, 3, 6, 10, … — крупные слияния дороже
-  const it = { id: uid++, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, vx: (a.vx + b.vx) / 2, vy: Math.min(a.vy, b.vy) - 30, r, t, age: .3 };
+  const it = { id: uid++, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, vx: (a.vx + b.vx) / 2, vy: Math.min(a.vy, b.vy) - 30, r, t, age: .3, rot: (a.rot + b.rot) / 2, pop: .22 };
   items.push(it);
+  rings.push({ x: it.x, y: it.y, r, t: .4, c: T[t][2] }); floats.push({ x: it.x, y: it.y - r, n: t * (t + 1) / 2, t: .8 });
+  chain = chainT > 0 ? chain + 1 : 1; chainT = 1; if (chain >= 3) { say(`Цепочка ×${chain}!`, 900); sfx('star', chain); }
   for (let i = 0; i < 6 + t; i++) { const k = Math.random() * 6.28; sparks.push({ x: it.x, y: it.y, vx: Math.cos(k) * (20 + t * 4), vy: Math.sin(k) * (20 + t * 4), t: .5, c: T[t][2] }); }
   if (t > hud.best) { hud.best = t; if (t >= 5) say(`Новая игрушка: ${T[t][0]}!`); }
   if (t === 10) say(findEgg('bigheart') ? 'Пасхалка! Сердце R♥N ♥' : 'Сердце R♥N! Ты лучшая ♥', 2500);
@@ -81,7 +85,7 @@ function win() {
 
 function physics(h) {
   for (const a of items) {
-    a.vy += 420 * h; a.x += a.vx * h; a.y += a.vy * h; a.vx *= .998; a.age += h;
+    a.vy += 420 * h; a.x += a.vx * h; a.y += a.vy * h; a.vx *= .998; a.age += h; if (Math.abs(a.vx) > 1.5) a.rot += a.vx * h / a.r;
     if (a.x < L0 + a.r) { a.x = L0 + a.r; a.vx = Math.abs(a.vx) * .3; }
     if (a.x > R0 - a.r) { a.x = R0 - a.r; a.vx = -Math.abs(a.vx) * .3; }
     if (a.y > FLOOR - a.r) { a.y = FLOOR - a.r; a.vy = -Math.abs(a.vy) * .15; a.vx *= .9; }
@@ -111,9 +115,12 @@ function update(dt) {
   // кот толкает коробку
   if (catOn() && !done) {
     catT -= dt;
-    if (catT <= 0) { catT = 10 + Math.random() * 5; paw = .7; pawSide = Math.random() < .5 ? -1 : 1; for (const a of items) { a.vx += -pawSide * (30 + Math.random() * 40); a.vy -= 50 + Math.random() * 40; } say('Кот толкнул коробку!'); sfx('meow'); }
+    if (catT <= 0) { catT = 10 + Math.random() * 5; paw = .7; shake = .35; pawSide = Math.random() < .5 ? -1 : 1; for (const a of items) { a.vx += -pawSide * (30 + Math.random() * 40); a.vy -= 50 + Math.random() * 40; } say('Кот толкнул коробку!'); sfx('meow'); }
   }
-  paw = Math.max(0, paw - dt);
+  paw = Math.max(0, paw - dt); shake = Math.max(0, shake - dt); chainT -= dt;
+  for (const a of items) a.pop = Math.max(0, a.pop - dt);
+  for (const q of rings) q.t -= dt; rings = rings.filter(q => q.t > 0);
+  for (const f of floats) { f.t -= dt; f.y -= 16 * dt; } floats = floats.filter(f => f.t > 0);
   // переполнение
   if (!done) {
     const over = items.some(a => a.age > 1.2 && a.y - a.r < dangerY());
@@ -122,78 +129,115 @@ function update(dt) {
   }
 }
 
-// ---- рисование ----
-function drawItem(ctx, x, y, t, alpha = 1) {
-  const [, r, c, d, deco] = T[t]; x = Math.round(x); y = Math.round(y); const rr = Math.round(r);
-  ctx.globalAlpha = alpha;
-  if (deco === 'heart') {
-    for (let yy = -rr; yy <= rr; yy++) for (let xx = -rr; xx <= rr; xx++) {
-      const u = xx / rr * 1.25, v = -yy / rr * 1.25 + .25, f = (u * u + v * v - 1) ** 3 - u * u * v * v * v;
-      if (f > 0) continue;
-      const edge = ((u * 1.08) ** 2 + (v * 1.08 + .02) ** 2 - 1) ** 3 - (u * 1.08) ** 2 * (v * 1.08) ** 3 > 0;
-      ctx.fillStyle = edge ? '#05030c' : (xx + yy) < -rr * .7 ? '#ffd0da' : bayer(x + xx, y + yy) < .3 + yy / rr * .3 ? d : c; ctx.fillRect(x + xx, y + yy, 1, 1);
+// ---- рисование: игрушки один раз превращаются в картинки, в кадре только поворачиваются ----
+const OUT = '#140e1c', WHITE = '#fff6e8';
+// inside(u,v) — форма (u,v в долях радиуса), color(u,v,i,j) — узор; обводка — по краю формы
+function toy(R, inside, color, extra) {
+  const n = R * 2 + 5, m = R + 2, at = (i, j) => inside((i - m) / R, (j - m) / R);
+  return canvas(n, n, x => {
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      if (!at(i, j)) continue;
+      const e = !(at(i - 1, j) && at(i + 1, j) && at(i, j - 1) && at(i, j + 1));
+      x.fillStyle = e ? OUT : color((i - m) / R, (j - m) / R, i, j); x.fillRect(i, j, 1, 1);
     }
-    ctx.fillStyle = '#fff6e8'; ctx.font = '7px "Press Start 2P"'; ctx.textAlign = 'center'; ctx.fillText('R♥N', x, y + 2);
-    ctx.globalAlpha = 1; return;
-  }
-  for (let yy = -rr; yy <= rr; yy++) for (let xx = -rr; xx <= rr; xx++) {
-    const q = xx * xx + yy * yy; if (q > rr * rr + rr * .5) continue;
-    const edge = q > (rr - 1) * (rr - 1) + rr * .5, lit = -(xx + yy * 1.2) / rr;
-    ctx.fillStyle = edge ? '#05030c' : lit > .85 ? '#ffffff' : bayer(x + xx, y + yy) < .4 - lit * .5 ? d : c;
-    ctx.fillRect(x + xx, y + yy, 1, 1);
-  }
-  ctx.fillStyle = d;
-  if (deco === 'stripe') { ctx.fillStyle = '#e0384f'; for (let k = -rr; k <= rr; k += 3) ctx.fillRect(x + k, y - 1, 1, 3); }
-  if (deco === 'bell') { ctx.fillStyle = '#6a4a10'; ctx.fillRect(x - 1, y + rr - 3, 3, 2); }
-  if (deco === 'cone') { ctx.fillStyle = '#5a3418'; for (let k = -rr + 3; k < rr - 2; k += 3) ctx.fillRect(x - rr + 3, y + k, rr * 2 - 5, 1); }
-  if (deco === 'cap' || deco === 'bell') { ctx.fillStyle = '#c9b27a'; ctx.fillRect(x - 2, y - rr - 2, 5, 3); }
-  if (deco === 'cap') { ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.fillRect(x - rr + 3, y - 1, rr * 2 - 5, 1); }
-  if (deco === 'flake') { ctx.fillStyle = '#9fd8ff'; for (let k = -4; k <= 4; k++) { ctx.fillRect(x + k, y, 1, 1); ctx.fillRect(x, y + k, 1, 1); ctx.fillRect(x + k, y + k, 1, 1); ctx.fillRect(x + k, y - k, 1, 1); } }
-  if (deco === 'ginger') { ctx.fillStyle = '#05030c'; ctx.fillRect(x - 4, y - 4, 2, 2); ctx.fillRect(x + 3, y - 4, 2, 2); ctx.fillStyle = '#fff6e8'; for (let k = -4; k <= 4; k++) ctx.fillRect(x + k, y + 3 + (Math.abs(k) > 2 ? -1 : 0), 1, 1); }
-  if (deco === 'star') {
-    ctx.fillStyle = '#fff6c8';
-    for (let k = 0; k < 5; k++) { const a = -Math.PI / 2 + k * Math.PI * 2 / 5; for (let s = 0; s < rr - 4; s++) ctx.fillRect(Math.round(x + Math.cos(a) * s), Math.round(y + Math.sin(a) * s), 2, 2); }
-  }
-  ctx.globalAlpha = 1;
+    extra?.(x, m, R);
+  });
 }
-
-let bg = null;
-function makeBg() {
-  const [c, b] = makeCanvas(W, H), wall = ['#120c2c', '#1a1240', '#22184e', '#2c1e58'];
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const k = Math.min(.999, Math.max(0, y / H + (bayer(x, y) - .5) * .15)); b.fillStyle = wall[Math.floor(k * wall.length)]; b.fillRect(x, y, 1, 1); }
-  for (let i = 0; i < 40; i++) { b.fillStyle = i % 4 ? '#3a2a6a' : '#6a5aa8'; b.fillRect((i * 37) % W, (i * 53) % 60, 1, 1); }
-  // коробка: стенки и дно
-  b.fillStyle = '#05030c'; b.fillRect(L0 - 4, DANGER - 18, 4, FLOOR - DANGER + 22); b.fillRect(R0, DANGER - 18, 4, FLOOR - DANGER + 22); b.fillRect(L0 - 4, FLOOR, R0 - L0 + 8, 4);
-  b.fillStyle = '#8a4a2a'; b.fillRect(L0 - 3, DANGER - 17, 2, FLOOR - DANGER + 20); b.fillRect(R0 + 1, DANGER - 17, 2, FLOOR - DANGER + 20); b.fillRect(L0 - 3, FLOOR + 1, R0 - L0 + 6, 2);
-  for (let y = DANGER - 10; y < FLOOR; y++) for (let x = L0; x < R0; x++) if (bayer(x, y) < .08) { b.fillStyle = '#1e1648'; b.fillRect(x, y, 1, 1); }
-  // пол
-  b.fillStyle = '#2e1a12'; b.fillRect(0, FLOOR + 4, W, H); b.fillStyle = '#4a2a1e'; b.fillRect(0, FLOOR + 4, W, 1);
-  bg = c;
+// тень и блик лежат сверху и не крутятся вместе с игрушкой
+const shade = (R, inside) => canvas(R * 2 + 5, R * 2 + 5, x => { const m = R + 2; for (let j = 0; j < R * 2 + 5; j++) for (let i = 0; i < R * 2 + 5; i++) { const u = (i - m) / R, v = (j - m) / R; if (!inside(u * 1.12, v * 1.12)) continue; const l = u * .6 + v * .8, h = Math.hypot(u + .42, v + .48); if (h < .12) x.fillStyle = '#ffffff'; else if (h < .25 && bayer(i, j) < .55) x.fillStyle = 'rgba(255,255,255,.7)'; else if (l > .35 + bayer(i, j) * .45) x.fillStyle = 'rgba(30,8,60,.34)'; else continue; x.fillRect(i, j, 1, 1); } });
+const round = (u, v) => u * u + v * v <= 1.02;
+const starry = (u, v) => { const k = (((Math.atan2(v, u) + Math.PI / 2) / (Math.PI * 2) * 5) % 1 + 1) % 1, q = Math.abs(k - .5) * 2; return Math.hypot(u, v) <= .7 + .38 * q ** 1.5; };
+const heart = (u, v) => { const a = u * 1.16, b = -v * 1.16 + .2; return (a * a + b * b - 1) ** 3 - a * a * b * b * b <= 0; };
+const bell = (u, v) => v < .72 ? (v > .42 ? Math.abs(u) < .95 : v > -.95 && Math.abs(u) < .3 + .5 * Math.sqrt(Math.max(0, (v + .95) / 1.37))) : v < 1.02 && Math.abs(u) < .28;
+const cone = (u, v) => (u / .8) ** 2 + ((v - .02) / 1.02) ** 2 <= 1;
+const face = (x, m, R, c = OUT) => { const e = Math.round(R * .34), y = m + Math.round(R * .05); for (const d of [-1, 1]) { box(x, c, m + d * e - 1, y - 1, 2, 3); box(x, '#ffffff', m + d * e - 1, y - 1, 1, 1); box(x, '#ff8aa0', m + d * (e + 3) - 1, y + 3, 3, 1); } box(x, c, m - 1, y + 3, 1, 1); box(x, c, m, y + 4, 1, 1); box(x, c, m + 1, y + 3, 1, 1); };
+const cap = (x, m) => { box(x, OUT, m - 3, 0, 7, 4); box(x, '#ffd86a', m - 2, 0, 5, 3); box(x, '#fff6c8', m - 2, 0, 2, 3); };
+const flake = (x, m, L, c) => { for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; for (let q = 0; q <= L; q++) box(x, c, m + Math.cos(a) * q, m + Math.sin(a) * q, 1, 1); for (const d of [-.5, .5]) for (let q = 1; q < L * .4; q++) box(x, c, m + Math.cos(a) * L * .55 + Math.cos(a + d * 1.6) * q, m + Math.sin(a) * L * .55 + Math.sin(a + d * 1.6) * q, 1, 1); } };
+let A = null, bg = null, front = null;
+const icons = reactive([]), snow = makeSnow(16, 62, 46, 11);
+function make() {
+  const zig = (u, k) => Math.abs(((u * k) % 2 + 2) % 2 - 1) - .5;
+  const D = [null,
+    [round, (u, v) => (Math.abs(u + v) < .25 ? '#ffd0e4' : '#ff8ab8')],
+    [round, (u, v) => { const a = Math.atan2(v, u) / 6.283 * 5 + Math.hypot(u, v) * .9; return ((a % 1) + 1) % 1 < .5 ? '#e8405a' : WHITE; }],
+    [bell, (u, v) => (v > .72 ? '#a86a1a' : v > .42 ? '#e0a83a' : v > .2 ? '#e0384f' : '#ffcf5a')],
+    [cone, (u, v) => { const row = Math.floor((v + 1) * 5), q = ((u * 3.2 + (row % 2) * .5) % 1 + 1) % 1, y = ((v + 1) * 5) % 1; return y > .72 || q < .16 ? '#5a3018' : y < .22 ? '#f0e2d0' : '#b0703e'; }, (x, m, R) => { box(x, '#2a7460', m - 4, 1, 4, 2); box(x, '#4fae6a', m + 1, 1, 4, 2); box(x, '#e0384f', m - 1, 1, 2, 2); }],
+    [round, (u, v) => (Math.abs(v) < .3 ? (Math.abs(v - zig(u, 3) * .26) < .1 ? '#ffd86a' : '#1f7f8a') : Math.abs(v) < .4 ? WHITE : '#4fd0c4'), cap],
+    [round, (u, v, i, j) => (bayer(i, j) < Math.hypot(u, v) * .35 ? '#c4d4ff' : '#f6f9ff'), (x, m, R) => { flake(x, m, R - 4, '#8fc4f8'); }],
+    [round, (u, v) => { const d = Math.hypot(u, v), a = Math.atan2(v, u); return Math.abs(d - .8 - Math.sin(a * 12) * .05) < .055 ? WHITE : '#cc8842'; }, (x, m, R) => { face(x, m - 0, R); for (const [a, b, c] of [[0, -8, '#e0384f'], [-5, -7, '#7dd05a'], [5, -7, '#7ad8ff']]) { box(x, OUT, m + a - 1, m + b - 1, 3, 3); box(x, c, m + a - 1, m + b - 1, 2, 2); } }],
+    [round, (u, v) => { const a = Math.abs(v); if (a < .34) return Math.abs(Math.abs(u) - .001 + a) % .5 < .13 ? '#fff6c8' : '#c02440'; return a < .42 ? '#ffd86a' : a > .62 && a < .69 ? '#ff9aa8' : '#e8405a'; }, (x, m, R) => { cap(x, m); for (const d of [-10, 0, 10]) { box(x, '#ffd86a', m + d - 2, m - 1, 5, 3); box(x, '#ffd86a', m + d - 1, m - 2, 3, 5); box(x, '#ffffff', m + d, m, 1, 1); } }],
+    [starry, (u, v) => { const k = (((Math.atan2(v, u) + Math.PI / 2) / (Math.PI * 2) * 5) % 1 + 1) % 1; return Math.hypot(u, v) < .56 ? '#ffe27a' : k < .5 ? '#ffd040' : '#f0ac28'; }, (x, m, R) => face(x, m, R * .9)],
+    [heart, (u, v) => (heart(u * 1.3, v * 1.3 - .02) ? '#ff5a80' : '#ff9ab4'), (x, m) => { x.fillStyle = OUT; x.font = '8px "Press Start 2P"'; x.textAlign = 'center'; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) x.fillText('R♥N', m + a + 1, m + 3 + b); x.fillStyle = '#ffffff'; x.fillText('R♥N', m + 1, m + 3); }]];
+  A = D.map((d, t) => { if (!d) return null; const R = Math.ceil(T[t][1]); return { c: toy(R, ...d), s: shade(R, d[0]) }; });
+  A.cat = catSit(0, 1); A.catZ = catSit(0, 1, true);
+  A.gifts = [['#4a9ae0', '#fff6e8', 13, 11], ['#7dd05a', '#e0384f', 9, 8]].map(([c, r2, w, h]) => canvas(w + 2, h + 5, x => { box(x, OUT, 0, 4, w + 2, h + 1); box(x, c, 1, 5, w, h - 1); box(x, 'rgba(255,255,255,.3)', 1, 5, w, 2); box(x, r2, w / 2, 5, 2, h - 1); for (const d of [-3, 2]) { box(x, OUT, w / 2 + d - 1, 0, 5, 5); box(x, r2, w / 2 + d, 1, 3, 3); } }));
+  icons.splice(0, 99, ...A.slice(0, 11).map(a => a ? canvas(a.c.width, a.c.height, x => { x.drawImage(a.c, 0, 0); x.drawImage(a.s, 0, 0); }).toDataURL() : ''));
+  const R = mulberry(11), BL = L0 - 4, BR = R0 + 4, TOP = DANGER - 18;
+  bg = gradient(W, H, ['#1c1444', '#2a1c58', '#3c2668', '#4e3074'], x => {
+    for (let i = 0; i < W; i += 14) box(x, 'rgba(200,180,255,.05)', i, 0, 7, H); for (let j = 0; j < 16; j++) for (let i = 0; i < 12; i++) { const a = i * 14 + (j % 2) * 7, b = 6 + j * 17; box(x, 'rgba(255,220,160,.13)', a, b - 1, 1, 3); box(x, 'rgba(255,220,160,.13)', a - 1, b, 3, 1); }
+    // окно со снежной ночью
+    box(x, OUT, 45, 25, 72, 56); box(x, '#8a5430', 46, 26, 70, 54); box(x, '#c07c48', 46, 26, 70, 1); x.drawImage(gradient(62, 46, ['#0c1038', '#1c2260', '#3a3a88', '#6a5aa8']), 50, 30);
+    for (let i = 0; i < 24; i++) box(x, '#dfe4ff', 50 + R() * 62, 30 + R() * 26, 1, 1); for (let j = -6; j <= 6; j++) box(x, '#fff2c8', 100 - Math.sqrt(36 - j * j), 40 + j, 2 * Math.sqrt(36 - j * j), 1);
+    for (let i = 0; i < 9; i++) { const h = 7 + (i * 5 % 11); box(x, '#1a1648', 50 + i * 7, 76 - h, 7, h); box(x, '#c9d6ff', 50 + i * 7, 76 - h, 7, 1); if (i % 3) box(x, '#ffcf7a', 52 + i * 7, 79 - h, 2, 2); }
+    // полка камина с носками слева, картина справа
+    for (const [a, c] of [[4, '#e0384f'], [24, '#3fae78']]) { box(x, OUT, a, 34, 10, 14); box(x, c, a + 1, 37, 6, 10); box(x, OUT, a + 1, 46, 14, 7); box(x, c, a + 1, 45, 12, 6); box(x, '#fff', a, 34, 9, 4); box(x, '#ffd86a', a + 3, 41, 2, 2); }
+    box(x, OUT, 0, 28, 42, 5); box(x, '#b87a48', 0, 29, 41, 3); box(x, '#fff', 0, 28, 41, 1); 
+    box(x, OUT, 122, 32, 34, 26); box(x, '#ffd86a', 123, 33, 32, 24); box(x, '#243070', 126, 36, 26, 18); for (let i = 0; i < 26; i++) box(x, '#8a9ae0', 126 + i, 54 - Math.max(2, 11 - Math.abs(i - 9)), 1, Math.max(2, 11 - Math.abs(i - 9))); box(x, '#ffffff', 134, 43, 3, 2); box(x, '#fff2c8', 145, 39, 3, 3);
+    // еловые лапы по бокам
+    for (const d of [0, 1]) for (let k = 0; k < 8; k++) { const y = 96 + k * 20, w = 13 + (k % 2) * 3; for (let i = 0; i < w; i++) { const xx = d ? W - 1 - i : i, h = 3 + (w - i) * .45; box(x, i % 2 ? '#1c5248' : '#2a7460', xx, y + i * .5 - h, 1, h * 2); if (i % 3 === 0) box(x, '#e8f0ff', xx, y + i * .5 - h, 1, 1); } box(x, OUT, d ? W - 11 : 7, y + 8, 5, 5); box(x, BULB[(k + d) & 3], d ? W - 10 : 8, y + 9, 3, 3); box(x, '#fff', d ? W - 10 : 8, y + 9, 1, 1); }
+    // пол и коврик
+    box(x, '#5a3224', 0, 262, W, 26); for (let y = 262; y < H; y += 7) { box(x, '#3e2018', 0, y, W, 1); for (let i = (y % 2) * 14; i < W; i += 28) box(x, '#3e2018', i, y, 1, 7); } for (let j = 0; j < 14; j++) box(x, j % 13 === 0 ? '#ffd86a' : j % 4 < 2 ? '#8a2a4a' : '#a83a58', 8 - j / 3, 272 + j, 146 + j / 1.5, 1);
+    // коробка изнутри: бархат со звёздочками и мягким светом снизу
+    for (let y = TOP; y < FLOOR; y++) for (let i = L0; i < R0; i++) { const q = (y - TOP) / (FLOOR - TOP) + (bayer(i, y) - .5) * .3 - Math.abs(i - 81) / 300; box(x, q > .75 ? '#34246c' : q > .4 ? '#281a58' : '#1c1244', i, y, 1, 1); }
+    for (let j = 0; j < 9; j++) for (let i = 0; i < 6; i++) { const a = L0 + 10 + i * 20 + (j % 2) * 10, b = TOP + 12 + j * 20; if (a < R0 - 3) { box(x, '#4a3890', a, b - 1, 1, 3); box(x, '#4a3890', a - 1, b, 3, 1); } }
+    for (let j = 0; j < 6; j++) { box(x, 'rgba(0,0,0,.22)', L0, TOP, 6 - j, FLOOR - TOP); box(x, 'rgba(0,0,0,.12)', R0 - 6 + j, TOP, 6 - j, FLOOR - TOP); }
+  });
+  // стенки, клапаны и бант — поверх игрушек
+  front = canvas(W, H, x => {
+    for (const d of [0, 1]) { const a = d ? R0 : BL; box(x, OUT, a, TOP, 4, FLOOR - TOP + 4); for (let y = TOP + 1; y < FLOOR + 2; y++) box(x, (y >> 2) % 2 ? '#e8405a' : '#fff0e4', a + 1, y, 2, 1);
+      for (let k = 0; k < 13; k++) { const xx = d ? BR + k : BL - 1 - k, y = TOP + Math.round(k * .6); box(x, OUT, xx, y - 1, 1, 7); box(x, k === 12 ? OUT : k > 9 ? '#ffd86a' : '#c02c48', xx, y, 1, 5); box(x, '#ff7a90', xx, y, 1, 1); } }
+    box(x, OUT, BL, FLOOR, BR - BL, 14); box(x, '#d03450', BL + 1, FLOOR + 1, BR - BL - 2, 12); box(x, '#ff7a90', BL + 1, FLOOR + 1, BR - BL - 2, 1); for (let i = BL + 6; i < BR - 4; i += 10) { box(x, '#fff0e4', i, FLOOR + 4, 2, 2); box(x, '#fff0e4', i + 5, FLOOR + 9, 2, 2); }
+    box(x, '#ffd86a', 77, FLOOR + 1, 9, 12); for (const d of [-1, 1]) { box(x, OUT, d < 0 ? 66 : 82, FLOOR + 1, 14, 10); box(x, '#ffd86a', d < 0 ? 67 : 83, FLOOR + 2, 12, 8); box(x, '#c8902a', d < 0 ? 70 : 85, FLOOR + 5, 7, 2); } box(x, OUT, 77, FLOOR + 2, 9, 9); box(x, '#fff0a8', 78, FLOOR + 3, 7, 7); box(x, '#ffd86a', 80, FLOOR + 5, 5, 5);
+  });
+}
+function drawItem(ctx, x, y, t, { rot = 0, k = 1, a = 1 } = {}) {
+  const q = Math.round(rot * 8) / 8; // поворот ступеньками — пиксели не «дрожат»
+  put(ctx, A[t].c, x, y, { rot: q, k, a }); put(ctx, A[t].s, x, y, { k, a });
 }
 function draw(ctx, t, dt) {
-  if (!bg) makeBg();
+  if (!bg) make();
   if (g.ui.phase === 'play') update(dt);
+  ctx.save(); if (shake > 0) ctx.translate(Math.round(Math.sin(t * 60) * 2 * shake / .35), 0);
   ctx.drawImage(bg, 0, 0);
+  ctx.save(); ctx.translate(50, 30); drawSnow(ctx, snow, dt, 62, 46, .9); ctx.restore(); box(ctx, '#8a5430', 80, 30, 2, 46); box(ctx, '#ffffff', 48, 75, 66, 2);
+  garland(ctx, t, 0, W, 21, { sag: 5 });
+  for (let k = 0; k < 8; k++) for (const d of [0, 1]) if (Math.sin(t * 1.6 + k * 1.3 + d) > 0) light(ctx, d ? W - 9 : 9, 106 + k * 20, 9, BULB[(k + d) & 3], .5);
   // красная линия
   const dy = dangerY(), warn = dangerT > 0;
-  ctx.fillStyle = warn && Math.floor(t * 8) % 2 ? '#ff3a5a' : 'rgba(255,90,120,.45)';
-  for (let x = L0; x < R0; x += 4) ctx.fillRect(x, dy, 2, 1);
-  for (const a of items) drawItem(ctx, a.x, a.y, a.t);
-  for (const s of sparks) { ctx.fillStyle = s.c; ctx.fillRect(Math.round(s.x), Math.round(s.y), 1, 1); }
-  // держатель с игрушкой
+  if (warn) { ctx.globalAlpha = .12 + .1 * Math.sin(t * 12); box(ctx, '#ff3a5a', L0, DANGER - 18, R0 - L0, dy - DANGER + 18); ctx.globalAlpha = 1; }
+  for (let x = L0 - Math.floor(t * 4) % 6; x < R0; x += 6) if (x >= L0) box(ctx, warn && Math.floor(t * 8) % 2 ? '#ffd0d8' : '#ff5a7a', x, dy, 3, 1);
+  for (const a of items) drawItem(ctx, a.x, a.y, a.t, { rot: a.rot, k: a.pop > 0 ? 1 + Math.sin(a.pop / .22 * 3.14) * .22 : 1 });
+  ctx.drawImage(front, 0, 0);
+  for (const q of rings) { const p = 1 - q.t / .4, n = 24; for (let k = 0; k < n; k++) { const w = k / n * 6.283, R = q.r + 3 + p * 14; box(ctx, k % 2 ? '#ffffff' : q.c, q.x + Math.cos(w) * R, q.y + Math.sin(w) * R, p < .5 ? 2 : 1, p < .5 ? 2 : 1); } light(ctx, q.x, q.y, q.r + 18, q.c, q.t * 1.6); }
+  for (const s of sparks) box(ctx, s.t > .35 ? '#ffffff' : s.c, s.x, s.y, 2, 2);
+  for (const f of floats) { for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) digits(ctx, f.n, f.x + a, f.y + b, OUT, f.n > 9 ? 2 : 1); digits(ctx, f.n, f.x, f.y, '#ffe27a', f.n > 9 ? 2 : 1); }
+  // нитка с игрушкой
   if (g.ui.phase === 'play' && !done) {
     const r = T[cur][1], x = clampX(aimX, r);
-    ctx.fillStyle = 'rgba(255,255,255,.18)'; for (let y = DROP_Y + r + 2; y < FLOOR; y += 4) ctx.fillRect(Math.round(x), y, 1, 2);
-    ctx.fillStyle = '#c9b27a'; ctx.fillRect(Math.round(x) - 1, DROP_Y - r - 10, 2, 8);
-    drawItem(ctx, x, DROP_Y, cur, cool > 0 ? .5 : 1);
+    for (let y = DROP_Y + r + 3; y < FLOOR; y += 5) box(ctx, 'rgba(255,240,200,.32)', x, y, 1, 2);
+    for (let y = 22; y < DROP_Y - r; y++) box(ctx, y % 3 ? '#ffd86a' : '#c8902a', x, y, 1, 1); box(ctx, OUT, x - 2, DROP_Y - r - 4, 5, 4); box(ctx, '#ffd86a', x - 1, DROP_Y - r - 3, 3, 2);
+    light(ctx, x, DROP_Y, r + 12, '#ffd98a', .25); drawItem(ctx, x, DROP_Y, cur, { a: cool > 0 ? .5 : 1 });
   }
-  // лапа кота
-  if (paw > 0) {
-    const k = Math.sin((1 - paw / .7) * Math.PI), x = pawSide < 0 ? L0 - 22 + k * 14 : R0 + 6 - k * 14;
-    ctx.fillStyle = '#05030c'; ctx.fillRect(Math.round(x) - 1, 200, 18, 12); ctx.fillStyle = '#f2a65a'; ctx.fillRect(Math.round(x), 201, 16, 10);
-    ctx.fillStyle = '#ffd0da'; ctx.fillRect(Math.round(x) + (pawSide < 0 ? 11 : 2), 204, 3, 3);
+  ctx.restore();
+  // подарки и кот: сидит у коробки, иногда толкает её лапой
+  ctx.drawImage(A.gifts[0], pawSide < 0 ? 146 : 0, 268); ctx.drawImage(A.gifts[1], pawSide < 0 ? 139 : 14, 275);
+  const cx = pawSide < 0 ? 9 : 152, k = paw > 0 ? Math.sin((1 - paw / .7) * Math.PI) : 0;
+  put(ctx, t % 4.3 < .16 ? A.catZ : A.cat, cx - pawSide * k * 5, 276 - k * 8);
+  if (k > 0) { const px = cx - pawSide * (8 + k * 8); box(ctx, OUT, Math.min(px, cx) - 1, 261 - k * 4, Math.abs(px - cx) + 2, 7); box(ctx, '#f2a65a', Math.min(px, cx), 262 - k * 4, Math.abs(px - cx), 5); box(ctx, '#ffe6c4', pawSide > 0 ? px : px - 3, 262 - k * 4, 3, 5); }
+  if (g.ui.phase === 'play') strip(ctx);
+  if (done && hud.best >= g.L().goal && !g.ui.endless) { // лучи вокруг цели
+    const it = items.find(a => a.t >= g.L().goal); if (it) { for (let q = 0; q < 12; q++) { const w = q / 12 * 6.283 + t; for (let e = 0; e < 5; e++) box(ctx, e % 2 ? '#fff6c8' : '#ffd25a', it.x + Math.cos(w) * (it.r + 5 + e * 3), it.y + Math.sin(w) * (it.r + 5 + e * 3), 2, 2); } light(ctx, it.x, it.y, 60, '#ffd98a', .5); }
   }
-  if (done && hud.best >= g.L().goal) glow(ctx, 81, 180, 60, '#ffd98a', .15);
 }
 
 // ввод
@@ -203,7 +247,6 @@ function down(e) { held = true; aimX = toX(e); }
 function moveP(e) { if (held || e.pointerType === 'mouse') aimX = toX(e); }
 function up(e) { if (!held) return; held = false; aimX = toX(e); drop(); }
 onBeforeUnmount(() => { clearTimeout(winT); clearTimeout(msgT); if (window.__merge?.g === g) delete window.__merge; });
-const iconStyle = t => ({ background: T[t][2], width: `calc(var(--p) * ${Math.min(10, 3 + T[t][1] * .5)})`, height: `calc(var(--p) * ${Math.min(10, 3 + T[t][1] * .5)})` });
 </script>
 
 <template>
@@ -216,9 +259,9 @@ const iconStyle = t => ({ background: T[t][2], width: `calc(var(--p) * ${Math.mi
         <span class="dr" :class="{ over: hud.drops > g.L().par }">броски {{ hud.drops }}/{{ g.L().par }}</span>
       </template>
     </div>
-    <div class="nx" v-if="g.ui.phase === 'play'">дальше <i :style="iconStyle(hud.next)"></i></div>
+    <div class="nx" v-if="g.ui.phase === 'play'">дальше <img :src="icons[hud.next]" alt=""></div>
     <div class="chain" v-if="g.ui.phase === 'play'">
-      <i v-for="k in (g.ui.endless ? 10 : g.L().goal)" :key="k" :style="{ background: T[k][2], opacity: k <= hud.best ? 1 : .22 }"></i>
+      <img v-for="k in (g.ui.endless ? 10 : g.L().goal)" :key="k" :src="icons[k]" :class="{ off: k > hud.best }" alt="">
     </div>
     <Transition name="fade"><div v-if="g.ui.phase === 'play' && hud.msg" class="msg"><PixText :t="hud.msg" /></div></Transition>
     <button class="x" @pointerdown.stop @pointerup.stop @click="emit('exit')"><PixIcon n="close" /></button>
@@ -236,9 +279,9 @@ const iconStyle = t => ({ background: T[t][2], width: `calc(var(--p) * ${Math.mi
 .dr { margin-left: auto; color: #a9b0d6; }
 .sc { color: #ffd24a; } .dr.over { color: #ff8a9a; }
 .nx { position: absolute; top: calc(var(--p) * 15); right: calc(var(--p) * 8); display: flex; align-items: center; gap: calc(var(--p) * 2); font-size: calc(var(--p) * 3.2); color: #a9b0d6; pointer-events: none; }
-.nx i { border-radius: 50%; box-shadow: 0 0 0 calc(var(--p) * .6) #05030c; }
-.chain { position: absolute; top: calc(var(--p) * 16); left: calc(var(--p) * 8); display: flex; gap: calc(var(--p) * 1.2); pointer-events: none; }
-.chain i { width: calc(var(--p) * 4); height: calc(var(--p) * 4); border-radius: 50%; box-shadow: 0 0 0 calc(var(--p) * .5) #05030c; }
+.nx img { width: calc(var(--p) * 10); height: calc(var(--p) * 10); object-fit: contain; image-rendering: pixelated; }
+.chain { position: absolute; top: calc(var(--p) * 15.5); left: calc(var(--p) * 4); display: flex; gap: calc(var(--p) * .6); pointer-events: none; }
+.chain img { width: calc(var(--p) * 7); height: calc(var(--p) * 7); object-fit: contain; image-rendering: pixelated; } .chain .off { filter: brightness(.25); opacity: .6; }
 .msg { position: absolute; left: 0; right: 0; margin: auto; width: max-content; max-width: 86%; text-align: center; top: calc(var(--p) * 28); font-size: calc(var(--p) * 3.8); padding: calc(var(--p) * 2) calc(var(--p) * 3.5); background: rgba(14, 10, 34, .94); color: #f2c46b; border: calc(var(--p) * .6) solid #4a3a80; pointer-events: none; z-index: 3; }
 .x { position: absolute; top: calc(var(--p) * 1.5); right: calc(var(--p) * 2); font: inherit; font-size: calc(var(--p) * 4); color: #a9b0d6; background: none; border: none; padding: calc(var(--p) * 2); }
 </style>

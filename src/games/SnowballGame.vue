@@ -8,6 +8,7 @@ import LevelShell from './shared/LevelShell.vue';
 import { useLevels } from './shared/useLevels.js';
 import { bayer, makeSnow, drawSnow, glow, mulberry } from '../pixel/util.js';
 import { box, canvas, digits, gradient, orb, put, sparks, sprite, strip, HEART } from './shared/kit.js';
+import { fir } from './shared/decor.js';
 import { drawHero } from '../pixel/walker.js';
 import { store } from '../store.js';
 import { sfx } from '../audio/sfx.js';
@@ -111,7 +112,6 @@ function snowman(v, kind) { // 34×54, низ — основание
 }
 // сугроб: мягкая шапка снега с синей тенью, искрами и веточкой
 const driftImg = k => canvas(50, 24, x => { const R = mulberry(k + 5); for (let i = 0; i < 48; i++) { const u = (i - 24) / 24, h = Math.round(Math.sqrt(Math.max(0, 1 - u * u)) * (12 + 2.4 * Math.sin(i * .35 + k * 2))); for (let j = 0; j < h + 4; j++) { const y = 15 - h + j, s = j / (h + 4); box(x, j === 0 ? '#5a6cb0' : j < 3 ? '#ffffff' : bayer(i, y) < (s - .25) * 1.2 + u * .25 ? (s > .75 && bayer(i + 1, y) < s * .6 ? '#8fa2de' : '#bccaf2') : '#eef3ff', i + 1, y, 1, 1); } } for (let i = 0; i < 6; i++) box(x, '#ffffff', 8 + R() * 32, 7 + R() * 8, 2, 1); });
-const fir = (h, w) => canvas(w * 2 + 5, h + 6, x => { const m = w + 2; box(x, '#140e1c', m - 2, h - 2, 6, 7); box(x, '#5a3424', m - 1, h - 2, 4, 6); for (let k = 0; k < 4; k++) { const y0 = k * h * .2, hh = h * .36, ww = w * (.42 + k * .19); for (let j = 0; j < hh; j++) { const q = Math.round(ww * (j + 1) / hh); box(x, '#140e1c', m - q - 1, y0 + j, q * 2 + 3, 1); box(x, '#1c5248', m - q, y0 + j, q * 2 + 1, 1); box(x, '#2a7460', m - q, y0 + j, q, 1); if (j < hh * .4) for (let i = -q; i <= q; i++) if (j < hh * .22 || (i & 3) < 2) box(x, i > q * .3 ? '#b9c8f4' : '#ffffff', m + i, y0 + j, 1, 1); } } });
 function make() {
   const R = mulberry(4);
   A = { men: [0, 1, 2, 3].map(v => snowman(v, 'snow')), gold: snowman(0, 'gold'), big: [0, 1, 2, 3].map(v => snowman(v, 'big')), drifts: HOLES.map((_, i) => driftImg(i)), fir: fir(54, 19), fir2: fir(38, 13), ball: orb(3, WHITE), parts: {}, splat: sprite(['...w...w..', '.w..www...', '..wwwwww.w', '.wwwwwwww.', 'w.wwwwww..', '..wwwwww.w', '.w..ww....', '....w..w..'], { w: '#ffffff' }, 1, '#a9b9ea') };

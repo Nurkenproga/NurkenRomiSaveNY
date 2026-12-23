@@ -48,7 +48,7 @@ export function orb(r, [lo, mid, hi], f = null) {
     f?.(x, m); x.fillStyle = '#ffffff'; x.fillRect(m - Math.round(r * .5), m - Math.round(r * .55), Math.max(1, Math.round(r / 4)), Math.max(1, Math.round(r / 5)));
   });
 }
-const DIG = ['111101101101111', '010110010010111', '111001111100111', '111001111001111', '101101111001001', '111100111001111', '111100111101111', '111001010010010', '111101111101111', '111101111001111'];
+export const DIG = ['111101101101111', '010110010010111', '111001111100111', '111001111001111', '101101111001001', '111100111001111', '111100111101111', '111001010010010', '111101111101111', '111101111001111'];
 export function digits(ctx, n, cx, cy, col, s = 1) { // число по центру точки
   const str = String(n), w = (str.length * 4 - 1) * s; ctx.fillStyle = col;
   [...str].forEach((ch, k) => [...DIG[+ch]].forEach((v, i) => { if (v === '1') ctx.fillRect(Math.round(cx - w / 2) + (k * 4 + i % 3) * s, Math.round(cy - 2.5 * s) + Math.floor(i / 3) * s, s, s); }));

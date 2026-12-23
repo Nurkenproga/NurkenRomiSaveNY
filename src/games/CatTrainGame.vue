@@ -7,7 +7,9 @@ import { reactive, onMounted, onBeforeUnmount } from 'vue';
 import PixelStage from '../components/PixelStage.vue';
 import LevelShell from './shared/LevelShell.vue';
 import { useLevels } from './shared/useLevels.js';
-import { bayer, makeCanvas, makeSnow, drawSnow, glow, mulberry } from '../pixel/util.js';
+import { bayer, makeSnow, drawSnow, mulberry } from '../pixel/util.js';
+import { box, canvas, gradient, put, sprite, strip, HEART } from './shared/kit.js';
+import { BULB, DOG, FUR, catWalk, fir, garland, light } from './shared/decor.js';
 import { drawHero } from '../pixel/walker.js';
 import { findEgg, hasEgg } from '../data/eggs.js';
 import { store } from '../store.js';
@@ -24,12 +26,11 @@ const LEVELS = [
   { name: 'Котопоезд', text: 'Полный состав! 16 котиков, ёлки, пёс и рыбка — отведи всех в тепло ♥', goal: 16, speed: 3.8, trees: 4, dog: true, fish: true }
 ];
 const ENDLESS = { speed: 3.1, trees: 4, dog: true, fish: true };
-const FUR = [['#f2a65a', '#b86a2a'], ['#c8cbe0', '#8286a8'], ['#fff6e8', '#cbb8a8'], ['#a8785a', '#6a4632'], ['#ffd9a0', '#d08a4a']];
 const cfg = () => (g.ui.endless ? ENDLESS : g.L());
 
 const hud = reactive({ hearts: 3, cats: 0, score: 0, msg: '' });
 let path = [], cats = [], dir = null, queue = [], prog = 0, food = null, fish = null, fishIn = 0, black = null, blackSeen = false,
-  trees = [], dog = null, ghost = 0, hop = 0, puffs = [], runaway = [], done = false, face = 'down', msgT = 0, endT = 0;
+  trees = [], dog = null, ghost = 0, hop = 0, puffs = [], prints = [], runaway = [], done = false, face = 'down', msgT = 0, endT = 0;
 const D = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] };
 const same = (a, b) => a && b && a[0] === b[0] && a[1] === b[1];
 const inside = c => c[0] >= 0 && c[1] >= 0 && c[0] < COLS && c[1] < ROWS;
@@ -54,7 +55,7 @@ function reset() {
   clearTimeout(endT);
   Object.assign(hud, { hearts: 3, cats: 0, score: 0, msg: '' });
   path = [[4, 6], [4, 7]]; cats = []; dir = null; queue = []; prog = 0; fish = null; fishIn = 7; black = null; blackSeen = false;
-  ghost = 0; hop = 0; puffs = []; runaway = []; done = false; face = 'down'; food = null; trees = [];
+  ghost = 0; hop = 0; puffs = []; prints = []; runaway = []; done = false; face = 'down'; food = null; trees = [];
   dog = cfg().dog ? { x: 0, y: 2, dir: 1, t: 0 } : null;
   // ёлки не у стен и не вплотную друг к другу — чтобы не было тупиков
   for (let k = 0; k < 200 && trees.length < cfg().trees; k++) {
@@ -100,6 +101,7 @@ function step() {
   if (trees.some(c => same(c, n))) return crash('Ёлка!');
   // последний котик уйдёт со своей клетки — туда можно
   if (ghost <= 0 && path.slice(1, cats.length).some(c => same(c, n))) return crash('Ой, хвостик!');
+  prints.push({ c: path[0], d: dir, t: 5 });
   path.unshift(n); if (path.length > 60) path.pop();
   if (food && same(food.c, n)) { join(food.fur); puff(n, FUR[food.fur][0]); spawnCat(); }
   if (fish && same(fish.c, n)) { join(Math.floor(Math.random() * FUR.length), 2); puff(n, '#7ad8ff'); sfx('gold'); fish = null; fishIn = 9; say('Рыбка! +2 котика'); }
@@ -110,6 +112,7 @@ function update(dt) {
   if (dir) ghost = Math.max(0, ghost - dt); // пока стоим и думаем — защита не тратится
   hop = Math.max(0, hop - dt);
   for (const p of puffs) { p.x += p.vx * dt; p.y += p.vy * dt; p.t -= dt; } puffs = puffs.filter(p => p.t > 0);
+  for (const p of prints) p.t -= dt; prints = prints.filter(p => p.t > 0);
   for (const r of runaway) { r.x += r.d * dt * 6; r.t -= dt; } runaway = runaway.filter(r => r.t > 0);
   if (done) return;
   const L = cfg(), sp = g.ui.endless ? Math.min(5.6, L.speed + hud.score / 100 * .22) : L.speed;
@@ -129,41 +132,44 @@ function update(dt) {
   }
 }
 
-// ---- рисование ----
-const CAT_S = ['o.o......', 'ooo.....o', 'eoeo....o', 'oooooooo.', '.ooooooo.', '.oooooos.', '.o.o.o.o.'];
-const DOG_S = ['.dd........', 'ddddd.....d', 'dkdddd...dd', 'nddddddddd.', '..dwwwddd..', '..ddddddd..', '..d.d..d.d.', '..d.d..d.d.'];
-function sprite(ctx, rows, x, y, pal, flip) {
-  const w = rows[0].length;
-  for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) rows.forEach((r, j) => [...r].forEach((ch, i) => { if (ch !== '.') { ctx.fillStyle = '#140e1c'; ctx.fillRect(x + (flip ? w - 1 - i : i) + ox, y + j + oy, 1, 1); } }));
-  rows.forEach((r, j) => [...r].forEach((ch, i) => { if (ch !== '.') { ctx.fillStyle = pal[ch]; ctx.fillRect(x + (flip ? w - 1 - i : i), y + j, 1, 1); } }));
+// ---- рисование: вечерний двор, фонари, гирлянды ----
+const LAMPS = [[5, 118], [157, 118], [5, 214], [157, 214]];
+let bg = null, A = null;
+const snow = makeSnow(40, W, H, 21);
+// котик в клетке: у каждого третьего — колпак, шарфики разные
+function cat(ctx, cx, cy, fur, right, t, i = 0, hat = false) {
+  const im = catWalk(fur, i, hat)[Math.floor(t * 7 + i) & 1], y = cy + 14 - Math.abs(Math.sin(t * 9 + i)) * 1.5;
+  box(ctx, 'rgba(40,40,100,.28)', cx + 2, cy + 13, 12, 2); put(ctx, im, cx + 8, y - im.height / 2, { flip: right });
 }
-function cat(ctx, cx, cy, fur, right, t, i = 0) {
-  const f = FUR[fur] || ['#2a2238', '#161020'];
-  sprite(ctx, CAT_S, Math.round(cx + 3), Math.round(cy + 7 - Math.abs(Math.sin(t * 9 + i)) * 1.5), { o: f[0], s: f[1], e: fur === 9 ? '#ffd25a' : '#1a1020' }, right);
-}
-function tree(ctx, c) {
-  const x = X0 + c[0] * C + 8, y = Y0 + c[1] * C;
-  ctx.fillStyle = '#4a2a1e'; ctx.fillRect(x - 1, y + 12, 3, 3);
-  for (let k = 0; k < 16; k++) { const w = 1 + Math.floor((k % 6) * .9 + k * .28); ctx.fillStyle = '#0c2a24'; ctx.fillRect(x - w - 1, y - 3 + k, w * 2 + 3, 1); ctx.fillStyle = k % 6 === 0 ? '#eaf2ff' : k % 3 ? '#2f7a5a' : '#256248'; ctx.fillRect(x - w, y - 3 + k, w * 2 + 1, 1); }
-}
-let bg = null;
-const snow = makeSnow(34, W, H, 21);
-function makeBg() {
-  const [c, b] = makeCanvas(W, H), R = mulberry(10);
-  const sky = ['#0b0b2a', '#171448', '#2a2060'];
-  for (let y = 0; y < Y0; y++) for (let x = 0; x < W; x++) { b.fillStyle = sky[Math.min(2, Math.max(0, Math.floor(y / Y0 * 3 + bayer(x, y) - .5)))]; b.fillRect(x, y, 1, 1); }
-  for (let x = 0; x < W; x += 18) { const h = 14 + Math.floor(R() * 16); b.fillStyle = '#1a1440'; b.fillRect(x, Y0 - 5 - h, 17, h); b.fillStyle = '#dfe8ff'; b.fillRect(x, Y0 - 6 - h, 17, 2); for (let k = 0; k < 6; k++) { b.fillStyle = R() < .5 ? '#ffcf7a' : '#2c2460'; b.fillRect(x + 3 + (k % 3) * 5, Y0 - h + Math.floor(k / 3) * 6 - 1, 2, 3); } }
-  for (let y = Y0 - 5; y < H; y++) for (let x = 0; x < W; x++) { b.fillStyle = bayer(x, y) < .12 ? '#b4c2ea' : '#c6d2f2'; b.fillRect(x, y, 1, 1); }
-  // двор: еле заметная клетка
-  for (let i = 0; i < COLS; i++) for (let j = 0; j < ROWS; j++) { b.fillStyle = (i + j) % 2 ? '#dbe4fa' : '#d0dbf6'; b.fillRect(X0 + i * C, Y0 + j * C, C, C); if (R() < .3) { b.fillStyle = '#eef3ff'; b.fillRect(X0 + i * C + 3 + Math.floor(R() * 9), Y0 + j * C + 3 + Math.floor(R() * 9), 2, 1); } }
-  // забор
-  const post = (x, y) => { b.fillStyle = '#3a2030'; b.fillRect(x, y, 3, 7); b.fillStyle = '#8a5a4a'; b.fillRect(x, y + 1, 2, 6); b.fillStyle = '#ffffff'; b.fillRect(x, y, 3, 1); };
-  b.fillStyle = '#6a4238'; b.fillRect(X0 - 4, Y0 - 3, COLS * C + 8, 2); b.fillRect(X0 - 4, Y0 + ROWS * C + 2, COLS * C + 8, 2); b.fillRect(X0 - 4, Y0 - 3, 2, ROWS * C + 6); b.fillRect(X0 + COLS * C + 2, Y0 - 3, 2, ROWS * C + 6);
-  for (let i = 0; i <= COLS; i++) { post(X0 + i * C - 3, Y0 - 7); post(X0 + i * C - 3, Y0 + ROWS * C); }
-  bg = c;
+function make() {
+  A = { tree: fir(25, 8), fish: sprite(['...bbb....b', '.bbbbbbb.bb', 'bkbbwbwbbb.', 'bbbbbwbwbb.', '.bwwwwbb.bb', '...bbb....b'], { b: '#4ab8f0', k: '#0a1a3a', w: '#c8f0ff' }),
+    man: sprite(['....kkkkk....', '....kkkkk....', '....krrrk....', '..kkkkkkkkk..', '....wwwww....', '...wkwwwkw...', '...wwwoooo...', '...wwwwwww...', '...rrrrrrr...', '..wwwwwwrww..', '.wwwwkwwrwww.', '.wwwwwwwwwww.', '.wwwwkwwwwws.', '.wwwwwwwwwss.', '..wwwwwwsss..'], { k: '#2e2650', r: '#e0384f', w: '#ffffff', o: '#ff8a2a', s: '#b9c8f4' }) };
+  const R = mulberry(10), SKY = 62;
+  bg = gradient(W, H, ['#0a0a2c', '#1a1650', '#44307c', '#5a3c88', '#5a3c88', '#5a3c88', '#5a3c88', '#5a3c88', '#5a3c88'], x => {
+    for (let i = 0; i < 40; i++) box(x, R() < .3 ? '#fff6c8' : '#9aa0d8', R() * W, 15 + R() * 26, 1, 1);
+    for (let j = -6; j <= 6; j++) box(x, '#fff2c8', 146 - Math.sqrt(36 - j * j), 25 + j, 2 * Math.sqrt(36 - j * j), 1); box(x, '#e8d49a', 143, 23, 3, 2);
+    // дома вокруг двора
+    const cols = ['#a8485a', '#4a6aa8', '#b8783e', '#5a8a6a', '#8a5aa0', '#a8485a'];
+    for (let k = 0; k < 6; k++) { const a = k * 28 - 3, w = 27, h = 21 + (k * 7 % 11), y = SKY - 5 - h; box(x, '#140e1c', a - 1, y, w + 2, h + 2); box(x, cols[k], a, y, w, h); for (let j = y + 3; j < SKY; j += 3) box(x, 'rgba(0,0,0,.12)', a, j, w, 1); for (let j = 0; j < 6; j++) { box(x, '#140e1c', a - 2 + j * 2, y - j - 1, w + 4 - j * 4, 1); box(x, j < 2 ? '#c9d4f8' : '#ffffff', a - 1 + j * 2, y - j, w + 2 - j * 4, 1); } for (let j = y + 5; j < SKY - 10; j += 10) for (let i = a + 3; i < a + w - 4; i += 8) { const on = R() < .75; box(x, '#140e1c', i - 1, j - 1, 6, 7); box(x, on ? '#ffd27a' : '#2a2250', i, j, 4, 5); if (on) box(x, '#fff4cc', i, j, 4, 2); box(x, '#ffffff', i - 1, j + 6, 6, 1); } box(x, '#140e1c', a + w - 8, y - 9, 5, 7); box(x, '#7a4a50', a + w - 7, y - 8, 3, 6); box(x, '#ffffff', a + w - 8, y - 10, 5, 2); }
+    // снег: синий в тени, тёплый под фонарями и у окон
+    const ramp = ['#7c8cc8', '#92a3da', '#a9b8e8', '#c2cef4', '#dce2f8', '#f6e8d8', '#ffeec8'];
+    for (let y = SKY - 5; y < H; y++) for (let i = 0; i < W; i++) {
+      let l = .16 + Math.max(0, 1 - (y - SKY + 5) / 34) * .28; for (const [a, b] of LAMPS) l += Math.max(0, 1 - Math.hypot(i - a, (y - b - 8) * 1.15) / 58) * .62;
+      const cx = Math.floor((i - X0) / C), cy = Math.floor((y - Y0) / C); if (cx >= 0 && cy >= 0 && cx < COLS && cy < ROWS) l += (cx + cy) % 2 ? .07 : -.03; else l -= .06;
+      box(x, ramp[Math.max(0, Math.min(6, Math.floor(Math.min(1, l) * 6 + bayer(i, y))))], i, y, 1, 1);
+    }
+    for (let i = 0; i < 90; i++) box(x, R() < .5 ? 'rgba(255,255,255,.6)' : 'rgba(80,100,180,.25)', R() * W, SKY + R() * 224, 1 + R() * 4, 1);
+    // забор со снежными шапками
+    const x1 = X0 + COLS * C, y1 = Y0 + ROWS * C, rail = (a, b, w, h) => { box(x, '#3a2030', a, b, w, h); box(x, '#9a6450', a, b, Math.max(1, w - 1), Math.max(1, h - 1)); };
+    rail(X0 - 4, Y0 - 5, COLS * C + 8, 2); rail(X0 - 4, y1 + 2, COLS * C + 8, 2); rail(X0 - 5, Y0 - 5, 3, ROWS * C + 8); rail(x1 + 2, Y0 - 5, 3, ROWS * C + 8);
+    const post = (a, b) => { box(x, '#3a2030', a - 2, b - 1, 5, 9); box(x, '#b87a5c', a - 1, b, 3, 7); box(x, '#d89a78', a - 1, b, 1, 7); box(x, '#ffffff', a - 2, b - 2, 5, 2); };
+    for (let i = 0; i <= COLS * 2; i++) { post(X0 + i * C / 2, Y0 - 9); post(X0 + i * C / 2, y1 - 1); } for (let j = 1; j < ROWS; j++) for (const a of [X0 - 4, x1 + 3]) { box(x, '#ffffff', a - 1, Y0 + j * C - 6, 3, 2); }
+    // под забором: ёлки, снеговик, сугробы
+    for (let i = 0; i < W; i++) box(x, '#eef3ff', i, 279 - Math.abs(Math.sin(i / 21)) * 4, 1, 12);
+  });
 }
 function draw(ctx, t, dt) {
-  if (!bg) makeBg();
+  if (!bg) make();
   if (g.ui.phase === 'play') update(dt);
   ctx.drawImage(bg, 0, 0);
   if (!path.length) return;
@@ -171,27 +177,34 @@ function draw(ctx, t, dt) {
   const things = [];                       // сортируем по y, чтобы ближние перекрывали дальних
   const add = (y, fn) => things.push([y, fn]);
   const lerp = (a, b) => [X0 + (a[0] + (b[0] - a[0]) * k) * C, Y0 + (a[1] + (b[1] - a[1]) * k) * C];
-  for (const c of trees) add(c[1] + .1, () => tree(ctx, c));
-  if (food) add(food.c[1], () => { const x = X0 + food.c[0] * C, y = Y0 + food.c[1] * C; glow(ctx, x + 8, y + 9, 11, '#ffb35c', .25 + .1 * Math.sin(t * 5)); cat(ctx, x, y, food.fur, false, t * .5); });
-  if (fish && (fish.t > 2 || Math.sin(t * 16) > 0)) add(fish.c[1], () => { const x = X0 + fish.c[0] * C + 3, y = Y0 + fish.c[1] * C + 6; sprite(ctx, ['..bbb...b', '.bbbbb.bb', 'bkbbbbbb.', '.bbbbb.bb', '..bbb...b'], x, y, { b: '#4ab8f0', k: '#0a1a3a' }, false); });
-  if (black && (black.t > 2 || Math.sin(t * 16) > 0)) add(black.c[1], () => { const x = X0 + black.c[0] * C, y = Y0 + black.c[1] * C; if (!hasEgg('blackcat')) glow(ctx, x + 8, y + 9, 13, '#ffd25a', .4); cat(ctx, x, y, 9, true, t * .5); });
-  if (dog) add(dog.y, () => sprite(ctx, DOG_S, Math.round(X0 + dog.x * C + 2), Y0 + dog.y * C + 5, { d: '#b8793f', k: '#1a1020', n: '#1a1020', w: '#fff0d8' }, dog.dir > 0));
+  // следы на снегу
+  for (const p of prints) { const a = Math.min(.45, p.t * .15), x = X0 + p.c[0] * C + 8, y = Y0 + p.c[1] * C + 11, h = p.d === 'left' || p.d === 'right'; ctx.globalAlpha = a; for (const q of [-4, 3]) { box(ctx, '#5a6cb0', h ? x + q : x - 3, h ? y : y + q, 2, 2); box(ctx, '#5a6cb0', h ? x + q + 2 : x + 2, h ? y + 3 : y + q + 2, 2, 2); } ctx.globalAlpha = 1; }
+  for (const c of trees) add(c[1] + .1, () => { const x = X0 + c[0] * C + 8, y = Y0 + c[1] * C; box(ctx, 'rgba(40,40,100,.28)', x - 8, y + 13, 17, 3); put(ctx, A.tree, x, y); for (let i = 0; i < 6; i++) { const q = i * 4 - 11, w = [0, -2, 2, -3, 3, -4][i], on = Math.sin(t * 3 + i * 2 + c[0]) > -.2; box(ctx, on ? BULB[i & 3] : '#4a3a5e', x + w, y + q, 2, 2); if (on) light(ctx, x + w + 1, y + q + 1, 5, BULB[i & 3], .5); } box(ctx, '#ffd25a', x - 1, y - 18, 3, 3); box(ctx, '#fff6c8', x, y - 19, 1, 5); });
+  if (food) add(food.c[1], () => { const x = X0 + food.c[0] * C, y = Y0 + food.c[1] * C, b = Math.sin(t * 5); light(ctx, x + 8, y + 9, 15, '#ffb35c', .4 + .15 * b); cat(ctx, x, y, food.fur, false, 0, food.fur); put(ctx, HEART, x + 8, y - 5 + b * 1.5); });
+  if (fish && (fish.t > 2 || Math.sin(t * 16) > 0)) add(fish.c[1], () => { const x = X0 + fish.c[0] * C + 8, y = Y0 + fish.c[1] * C + 9; light(ctx, x, y, 15, '#4ab8f0', .6); put(ctx, A.fish, x, y + Math.sin(t * 6) * 1.5); });
+  if (black && (black.t > 2 || Math.sin(t * 16) > 0)) add(black.c[1], () => { const x = X0 + black.c[0] * C, y = Y0 + black.c[1] * C; if (!hasEgg('blackcat')) light(ctx, x + 8, y + 9, 18, '#ffd25a', .7); cat(ctx, x, y, 9, true, 0); });
+  if (dog) add(dog.y, () => { const x = X0 + dog.x * C + 8, y = Y0 + dog.y * C; box(ctx, 'rgba(40,40,100,.28)', x - 7, y + 13, 14, 2); put(ctx, DOG[dir ? Math.floor(t * 6) & 1 : 0], x, y + 8, { flip: dog.dir > 0 }); });
   // котики едут из своей клетки в следующую
   cats.forEach((fur, i) => {
     const a = path[i + 1] || path[path.length - 1], b = path[i] || a, [x, y] = lerp(a, b);
-    add(a[1] + (b[1] - a[1]) * k, () => { if (ghost > 0 && Math.sin(t * 22) > .2) return; cat(ctx, x, y, fur, b[0] > a[0], dir ? t : t * .3, i); });
+    add(a[1] + (b[1] - a[1]) * k, () => { if (ghost > 0 && Math.sin(t * 22) > .2) return; cat(ctx, x, y, fur, b[0] > a[0], dir && !done ? t : 0, i, i % 3 === 1); });
   });
   {
     const n = queue[0] || dir, b = n ? [path[0][0] + D[n][0], path[0][1] + D[n][1]] : path[0];
     const blocked = !inside(b) || trees.some(c => same(c, b)), kk = blocked ? Math.min(k, .25) : k;
     const x = X0 + (path[0][0] + (b[0] - path[0][0]) * kk) * C + 8, y = Y0 + (path[0][1] + (b[1] - path[0][1]) * kk) * C + 15;
-    add(path[0][1] + (b[1] - path[0][1]) * kk + .05, () => { ctx.fillStyle = 'rgba(40,40,90,.25)'; ctx.fillRect(Math.round(x) - 7, Math.round(y) - 1, 14, 2); drawHero(ctx, 'roma', done ? 'down' : face, dir && !done ? [0, 1, 2, 1][Math.floor(t * 8) % 4] : 1, x, y - Math.sin(hop / .4 * Math.PI) * 6); });
+    add(path[0][1] + (b[1] - path[0][1]) * kk + .05, () => { box(ctx, 'rgba(40,40,100,.3)', x - 7, y - 1, 14, 2); drawHero(ctx, 'roma', done ? 'down' : face, dir && !done ? [0, 1, 2, 1][Math.floor(t * 8) % 4] : 1, x, y - Math.sin(hop / .4 * Math.PI) * 6); });
   }
   things.sort((a, b) => a[0] - b[0]).forEach(z => z[1]());
   for (const r of runaway) cat(ctx, X0 + r.x * C, Y0 + r.y * C, r.fur, r.d > 0, t * 2);
   for (const p of puffs) { ctx.fillStyle = p.col; ctx.fillRect(Math.round(p.x), Math.round(p.y), 2, 2); }
-  if (done && hud.hearts > 0) for (let i = 0; i < cats.length; i++) { const c = path[i + 1]; if (c) { ctx.fillStyle = '#ff5a8a'; const y = Y0 + c[1] * C - ((t * 14 + i * 5) % 12); ctx.fillRect(X0 + c[0] * C + 6, Math.round(y), 2, 2); ctx.fillRect(X0 + c[0] * C + 9, Math.round(y), 2, 2); ctx.fillRect(X0 + c[0] * C + 7, Math.round(y) + 2, 3, 1); } }
-  drawSnow(ctx, snow, dt, W, H, .6);
+  if (done && hud.hearts > 0) for (let i = 0; i < cats.length; i++) { const c = path[i + 1]; if (c) put(ctx, HEART, X0 + c[0] * C + 8, Y0 + c[1] * C - ((t * 14 + i * 5) % 12)); }
+  // фонари по краям двора, гирлянда между домами, ёлки и снеговик под забором
+  for (const [a, b] of LAMPS) { box(ctx, '#140e1c', a - 1, b, 3, 24); box(ctx, '#4a4470', a, b, 1, 23); box(ctx, '#140e1c', a - 3, b - 8, 7, 9); box(ctx, '#ffe9a8', a - 2, b - 7, 5, 6); box(ctx, '#ffffff', a - 1, b - 6, 3, 3); box(ctx, '#ffffff', a - 3, b - 10, 7, 2); light(ctx, a, b - 4, 26, '#ff9a3a', .34 + .04 * Math.sin(t * 7 + b)); }
+  garland(ctx, t, 0, W, 33, { sag: 7 });
+  for (const [a, b] of [[14, 286], [30, 290], [150, 287], [68, 291]]) put(ctx, A.tree, a, b); put(ctx, A.man, 128, 280);
+  drawSnow(ctx, snow, dt, W, H, .8);
+  if (g.ui.phase === 'play') strip(ctx);
 }
 
 // ---- управление: поворот срабатывает прямо во время движения пальца ----
