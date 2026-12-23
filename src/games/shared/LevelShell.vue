@@ -3,6 +3,7 @@
 import { ref } from 'vue';
 import StarsRow from '../../components/StarsRow.vue';
 import StoryCard from '../../components/StoryCard.vue';
+import { COMICS } from '../../data/comics.js';
 const props = defineProps({
   g: Object,             // из useLevels
   title: String,         // «Гирлянда»
@@ -48,7 +49,7 @@ const emit = defineEmits(['win']);
         <div class="h">{{ title }} <PixIcon n="spark" /></div>
         <p v-if="!g.replay"><PixText :t="doneText || 'Дверка пройдена. Тебя ждёт подарок.'" /></p>
         <p v-else>Снова все уровни! <StarsRow :n="1" :of="1" /> {{ g.totalStars.value }}/{{ g.levels.length * 3 }}</p>
-        <button v-if="!g.replay" class="btn gold" @click="emit('win')">Открыть коробочку <PixIcon n="gift" /></button>
+        <button v-if="!g.replay" class="btn gold" @click="emit('win')">{{ COMICS[g.day] ? 'Что было дальше' : 'Открыть коробочку' }} <PixIcon :n="COMICS[g.day] ? 'right' : 'gift'" /></button>
         <button v-if="endlessText && !g.replay" class="btn link" @click="g.endlessIntro()">открылся бесконечный режим <PixIcon n="right" /></button>
         <button v-else class="btn gold" @click="g.toMenu()">К уровням <PixIcon n="right" /></button>
       </template>
@@ -62,7 +63,7 @@ const emit = defineEmits(['win']);
         </div>
         <button v-if="endlessText && g.endlessOpen()" class="btn endl" @click="g.endlessIntro()">Бесконечный режим<small v-if="g.save.best">рекорд {{ g.save.best }}</small></button>
         <button class="btn gold" @click="g.playAll()">Пройти всё заново <PixIcon n="spark" /></button>
-        <button class="btn link" @click="emit('win')">{{ g.replay ? 'перечитать записку' : 'открыть коробочку' }} <PixIcon n="gift" /></button>
+        <button class="btn link" @click="emit('win')">{{ COMICS[g.day] ? 'комикс и записка' : g.replay ? 'перечитать записку' : 'открыть коробочку' }} <PixIcon n="gift" /></button>
       </template>
       <template v-else-if="g.ui.phase === 'endless'">
         <div class="k">рекорд: {{ g.save.best || 0 }}</div>

@@ -1,0 +1,18 @@
+{
+  "provider": "gemini",
+  "model": "gemini-nano-banana-3",
+  "style": "style.txt",
+  "aspect": "3:4",
+  "size": "2K",
+  "n": 1,
+  "refs": [
+    "src/assets/characters/nurken_portrait.jpg",
+    "src/assets/characters/roma_portrait.jpg",
+    "src/assets/characters/nurken_sheet.jpg",
+    "src/assets/characters/roma_sheet.jpg",
+    "tools/refs/galata/nurken_crop.jpg",
+    "tools/refs/galata/roma_crop.jpg",
+    "src/assets/comic/art/panel3.webp"
+  ],
+  "prompt": "IDENTITY: attached images 1-4 are the APPROVED character designs: image 1 and 3 = HIM, image 2 and 4 = HER. Draw them exactly like this in every panel (same faces, hair, proportions, rendering style). Images 5 and 6 are photos of the real people, use them for identity accuracy and for how the Galata Tower and the street around it look (grey stone cylinder, ring of arched glowing windows, balcony, dark cone roof with a spire). Image 7 is an earlier panel of the same comic: match its rendering style exactly. He is a head taller than her.\n\nTASK: one comic page with exactly FIVE panels, separated by straight, perfectly horizontal and vertical plain white gutters, white page border, no overlapping, no tilted panels. Grid of three rows of equal height:\nROW 1: one wide panel across the full page width (panel 1).\nROW 2: two panels of equal width (panel 2 left, panel 3 right).\nROW 3: two panels of equal width (panel 4 left, panel 5 right).\n\nCLOTHES in all panels: HIM a dark navy puffer jacket, dark grey scarf, white t-shirt. HER an olive-brown wool coat, long straight chestnut hair.\nWinter evening in early January in Istanbul, deep blue sky, warm lights.\n\nPANEL 1 (wide): cobbled street in Galata at blue hour, the glowing Galata Tower rising in the centre background, garlands of lights. The two of them stand in the foreground side by side, waist up, she on the left points up at the tower with dreamy sparkling eyes, he on the right looks up at it sceptically. Leave calm empty sky in the upper corners.\nPANEL 2: close-up of HIM alone, comically over-serious dignified face, one eyebrow slightly raised, chin up, one palm raised in polite refusal, blurred tower lights behind. Empty space at the top.\nPANEL 3: street cafe table outdoors in the evening. HE looks with envious hungry eyes at a slice of burnt Basque cheesecake on the neighbouring table; SHE sits beside him and looks at him with an amused teasing smirk. Empty space at the top.\nPANEL 4: the same cafe table. BOTH hold one open menu together and stare into it with wide shocked eyes and flat mouths, comedic synchronised disbelief at the price. The menu cover is blank. Empty space at the top.\nPANEL 5: the street at night. HE pouts, offended, cheeks slightly puffed, looking sideways, and holds a smartphone upright towards the viewer; the phone screen faces the viewer straight on, is large, fully visible, unobstructed by fingers, and is filled with one flat solid pure green colour (#00FF00) with nothing on it. SHE stands beside him laughing with a playful guilty smile. Empty space at the top.\n\nEach of them appears at most once per panel. No other recognisable people, only soft blurred background silhouettes. No text, no letters, no signs, no speech bubbles anywhere."
+}
