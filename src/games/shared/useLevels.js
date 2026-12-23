@@ -28,9 +28,11 @@ export function useLevels(day, levels, { reset = () => {} } = {}) {
     fail() { if (ui.phase === 'play') { ui.phase = 'fail'; sfx('lose'); } },
     next() {
       if (ui.phase !== 'clear') return;
+      if (g.more()) { ui.level++; ui.phase = 'intro'; return; } // бонусы идут подряд
       if (ui.single) return g.toMenu();
       if (ui.level < last) { ui.level++; ui.phase = 'intro'; } else ui.phase = 'done';
     },
+    more: () => !!L().bonus && ui.level < levels.length - 1,
     toMenu() { ui.single = false; ui.endless = false; ui.phase = 'menu'; },
     pick(i) { if (i > last ? save.reached <= last : i > save.reached) return; ui.endless = false; ui.level = i; ui.single = true; ui.phase = 'intro'; },
     playAll() { ui.endless = false; ui.level = 0; ui.single = false; ui.phase = 'intro'; },

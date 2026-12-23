@@ -37,8 +37,9 @@ const emit = defineEmits(['win']);
         <div class="h">Ура! <PixIcon n="spark" /></div>
         <div class="stars"><StarsRow :n="g.ui.stars" /></div>
         <p><PixText :t="clearText || 'Отлично!'" /></p>
-        <button class="btn gold" @click="g.next()">{{ g.ui.single ? 'К уровням' : g.ui.level < g.last ? 'Дальше' : g.replay ? 'Финиш' : 'Забрать подарок' }} <PixIcon n="right" /></button>
+        <button class="btn gold" @click="g.next()">{{ g.more() ? 'Дальше' : g.ui.single ? 'К уровням' : g.ui.level < g.last ? 'Дальше' : g.replay ? 'Финиш' : 'Забрать подарок' }} <PixIcon n="right" /></button>
         <button v-if="g.ui.stars < 3" class="btn link" @click="g.ui.phase = 'intro'"><PixIcon n="retry" /> переиграть на 3 звезды</button>
+        <button v-if="g.more()" class="btn link" @click="g.toMenu()"><PixIcon n="left" /> к уровням</button>
       </template>
       <template v-else-if="g.ui.phase === 'fail'">
         <div class="h">Почти!</div>
