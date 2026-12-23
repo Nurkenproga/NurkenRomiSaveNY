@@ -14,20 +14,28 @@ import StarsRow from '../components/StarsRow.vue';
 import { MILESTONES, totalStars, couponOpen } from '../data/rewards.js';
 import { GAMES } from '../games/index.js';
 import { findEgg } from '../data/eggs.js';
-import { MORNINGS, MUMBLES, QUIET, hello } from '../data/mornings.js';
+import { almatyHours } from '../scenes/almaty.js';
+import { MORNINGS, MUMBLES, QUIET, WAKE, TOSLEEP, SHUT, OPENED, hello } from '../data/mornings.js';
 
 const emit = defineEmits(['intro', 'calendar']);
 const room = createRoom();
 const blink = { nurken: 0, roma: 0 }, nextBlink = { nurken: 2, roma: 3 };
 
-const clock = { h: 0, m: 0 }; // время телефона
+// часы на стене и вид из окна — время Алматы; в 11:11 по телефону Ромы часы тоже показывают 11:11
+const clock = { h: 0, m: 0, sky: 0 };
+function tick() {
+  const ms = nowMs(), d = new Date(ms); clock.sky = almatyHours(ms); clock.h = Math.floor(clock.sky); clock.m = Math.floor(ms / 60000) % 60;
+  if (d.getHours() === 11 && d.getMinutes() === 11) clock.h = clock.m = 11;
+}
+const isNight = () => clock.sky >= 2 && clock.sky < 7; // Алматы спит
+tick();
 function draw(ctx, t, dt) {
   for (const k in blink) {
     nextBlink[k] -= dt;
     if (nextBlink[k] <= 0) { blink[k] = 0.13; nextBlink[k] = 2 + Math.random() * 3.5; }
     if (blink[k] > 0) blink[k] -= dt;
   }
-  const d = new Date(nowMs()); clock.h = d.getHours(); clock.m = d.getMinutes();
+  tick();
   room.draw(ctx, {
     clock,
     done: store.done, final: store.final, outfit: store.outfit, romaHere: store.romaHere,
@@ -65,7 +73,7 @@ function speak(text, ms = 1600 + text.length * 70) {
   bub.value = { text, x: room.nurX / ROOM_W * 100, low: room.posed && mode !== 'wish' };
   clearTimeout(bubT); bubT = setTimeout(() => bub.value = null, ms);
 }
-// --- тихие пасхалки по времени: 11:11, сон ночью (2:00–6:00), «ничего не делать» ---
+// --- тихие пасхалки по времени: 11:11, сон ночью (2:00–7:00 по Алматы, пока закрыта шторка), «ничего не делать» ---
 let mode = '', idle = 0, wished = false, sat = 0, leave = 0, wake = null, asked = false, dreams = [];
 const later = []; const wait = (ms, f) => later.push(setTimeout(f, ms));
 function setMode(m) { mode = m; room.setMode(m); }
@@ -78,7 +86,7 @@ async function keepAwake() {
 function letSleep() { wake?.release().catch(() => {}); wake = null; }
 function second() {
   if (busy()) { idle = 0; return; }
-  const { h, m } = clock, night = h >= 2 && h < 6;
+  const { h, m } = clock;
   if (h === 11 && m === 11 && !wished) {
     wished = true; if (mode) setMode(''); setMode('wish');
     say('11:11. Тсс… Нуркен загадывает желание', 5000);
@@ -87,7 +95,7 @@ function second() {
     return;
   }
   if (mode === 'wish') return;
-  if (night) { if (mode !== 'sleep') setMode('sleep'); return; }
+  if (shut && isNight()) { if (mode !== 'sleep') setMode('sleep'); return; }
   if (mode === 'sleep') setMode('');
   idle++;
   if (idle > 180) letSleep();
@@ -99,17 +107,29 @@ function second() {
     if (leave && --leave === 0) setMode('');
   }
 }
+// шторка: ночью, когда Рома заходит, она закрыта и Нуркен спит; открыла — проснулся, закрыла — уснул. Днём закрывай сколько хочешь — не спит
+let shut = false; const nth = {}, line = (k, a) => a[(nth[k] = (nth[k] ?? -1) + 1) % a.length];
+function curtain() {
+  shut = !shut; room.curtain(shut); sfx('whoosh');
+  const n = isNight();
+  if (shut && n) { if (mode) setMode(''); speak(line('z', TOSLEEP), 1600); wait(1700, () => { if (shut && isNight()) setMode('sleep'); }); return; }
+  if (mode === 'sleep') { setMode(''); speak(line('w', WAKE), 3200); wait(3600, greet); return; }
+  if (mode !== 'wish') speak(shut ? line('s', SHUT) : line('o', OPENED), 2600);
+}
+// фраза дня — один раз за день
+function greet() {
+  const d = new Date(nowMs()), key = [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-');
+  if (store.hello === key || !MORNINGS[key] || mode) return;
+  store.hello = key; sfx('msg'); speak(`${hello(d.getHours())}, Ром${d.getHours() < 5 ? '?' : '!'} ${MORNINGS[key]}`, 9000);
+}
 function touched() { idle = 0; keepAwake(); if (mode === 'sit') { if (!room.posed) setMode(''); else if (!leave) leave = 8; } else leave = 0; }
 let gone = false, secT = 0;
 if (store.dev) window.__room = { room, idle: n => { idle = n; }, wake: () => !!wake };
 onMounted(() => {
   secT = setInterval(second, 1000); window.addEventListener('pointerdown', touched); keepAwake();
   // первая встреча за день — фраза дня
-  wait(1300, () => {
-    const d = new Date(nowMs()), key = [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-');
-    if (store.hello === key || !MORNINGS[key] || mode || (d.getHours() >= 2 && d.getHours() < 6)) return;
-    store.hello = key; sfx('msg'); speak(`${hello(d.getHours())}, Ром${d.getHours() < 5 ? '?' : '!'} ${MORNINGS[key]}`, 9000);
-  });
+  if (isNight()) { shut = true; setMode('sleep'); room.curtain(true, true); }
+  wait(1300, greet);
 });
 onBeforeUnmount(() => { gone = true; clearInterval(secT); clearTimeout(bubT); later.forEach(clearTimeout); window.removeEventListener('pointerdown', touched); letSleep(); });
 // --- пасхалки комнаты: тапы по сцене (src/data/eggs.js) ---
@@ -118,7 +138,7 @@ let pets = 0, pokes = 0;
 function tapRoom(e) {
   const r = e.currentTarget.getBoundingClientRect();
   const hit = room.tap((e.clientX - r.left) / r.width * ROOM_W, (e.clientY - r.top) / r.height * ROOM_H);
-  if (hit) sfx({ cat: 'meow', nurken: 'pop', roma: 'star', moon: 'whoosh', sleep: 'tick', sit: 'pop' }[hit] || 'click');
+  if (hit) sfx({ cat: 'meow', nurken: 'pop', roma: 'star', moon: 'whoosh', curtain: 'whoosh', sleep: 'tick', sit: 'pop' }[hit] || 'click');
   if (hit === 'cat') { pets++; pets >= 5 && findEgg('purr') ? say('Пасхалка! Мурчалка: котик теперь твой ♥', 3000) : say(pets % 2 ? 'Мур…' : 'Мррр-мяу!', 1200); }
   if (hit === 'nurken') { pokes++; pokes >= 7 && findEgg('poke') ? say('Пасхалка! Нуркен сдаётся: его бомбер — в «нарядах»', 3400) : speak(POKES[(pokes - 1) % POKES.length], 1900); }
   if (hit === 'sit') speak('Сиди-сиди. Я никуда не тороплюсь.', 3000);
@@ -128,6 +148,10 @@ function tapRoom(e) {
   }
   if (hit === 'roma') say('Это ты. Красивая ♥', 1600);
   if (hit === 'moon') findEgg('wish') ? say('Пасхалка! Звезда упала — загадай желание ✦', 3200) : say('Загадай ещё одно ✦', 1600);
+  if (hit === 'curtain') curtain();
+  if (hit === 'clock') { const d = new Date(nowMs()); say(d.getTimezoneOffset() === -300 ? 'Теперь у нас одно время ♥' : `Это время Алматы. У тебя сейчас ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`, 2600); }
+  if (hit === 'lamp-day') say('Днём звёзд не видно. Загляни, когда стемнеет', 2200);
+  if (hit === 'lamp-shut') say('За шторкой неба не видно', 1800);
   if (hit === 'lamp-off') findEgg('lamp') ? say('Пасхалка! Видишь сердце на небе?', 3200) : say('Наше созвездие ♥', 1600);
 }
 const devOpen = ref(false);

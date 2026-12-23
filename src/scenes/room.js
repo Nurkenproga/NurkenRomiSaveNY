@@ -1,6 +1,6 @@
 // Уютная комната в Алматы: большое окно с ночным городом, ёлка, лампа, кот.
 import { makeCanvas, px, ditherV, bayer, glow, makeSnow, drawSnow, mulberry } from '../pixel/util.js';
-import { createAlmaty } from './almaty.js';
+import { createAlmatySky, phaseAt } from './almaty.js';
 import { createTree } from './tree.js';
 import { createWalker } from '../pixel/walker.js';
 import { drawSit, drawPlaid, drawMug, drawFront } from '../pixel/cozy.js';
@@ -69,7 +69,7 @@ function drawGift(ctx, x, y, w, h, d, ci, pat, t) {
 const CAT = ['..k.....k.', '.kkk...kkk', '.kwkkkkkwk', 'kkkkkkkkkk', 'kkkkkkkkkk', '.kkkkkkkkk.'];
 
 export function createRoom() {
-  const view = createAlmaty({ w: WIN.w, h: WIN.h, base: 96, seed: 21 });
+  const view = createAlmatySky({ w: WIN.w, h: WIN.h, base: 96, seed: 21 });
   const tree = createTree({ cx: 100, top: 10 });
   const snow = makeSnow(55, WIN.w, WIN.h, 3);
   const R = mulberry(9);
@@ -125,9 +125,17 @@ export function createRoom() {
     }
   }
 
+  // шторка: полотно на половину окна, при закрывании складки расправляются (drawImage с разной шириной)
+  const PW = 80, PH = 146, [panel, pc] = makeCanvas(PW, PH);
+  for (let x = 0; x < PW; x++) for (let y = 0; y < PH; y++) {
+    const f = (x + Math.round(Math.sin(y * .04 + x * .1) * 1.2) + 40) % 10, hem = y > PH - 5;
+    px(pc, y === PH - 4 || y === PH - 1 ? '#c9a05a' : hem ? '#5a2a5c' : f < 1 ? '#21163a' : f < 3 ? '#33245a' : f < 6 ? '#4a3372' : f < 8 ? '#5a4188' : '#3d2b64', x, y);
+    if (!hem && y % 14 === 6 && f === 5) { px(pc, '#d8b46a', x, y); }
+  }
+  let curt = 0, curtTo = 0, dim = 0; // 0 — открыта, 1 — закрыта; dim — сонный полумрак
   const fireworks = [];
   // --- пасхалки: лампа, падающая звезда, кот, щекотка (src/data/eggs.js) ---
-  let lampOff = false, comet = 0, last = { withRoma: false };
+  let lampOff = false, dark = 1, comet = 0, last = { withRoma: false };
   const hearts = [], hop = { nurken: 0, roma: 0 };
   const love = (x, y, n = 3) => { for (let i = 0; i < n; i++) hearts.push({ x: x + (i - (n - 1) / 2) * 7, y: y - (i % 2) * 4, t: 1.2 }); };
   const HSTARS = [[46, 60], [38, 52], [33, 44], [35, 37], [41, 36], [46, 41], [51, 36], [57, 37], [59, 44], [54, 52]];
@@ -140,8 +148,10 @@ export function createRoom() {
   }
   // тап по сцене: что задели — 'lamp-off' | 'lamp-on' | 'moon' | 'cat' | 'nurken' | 'roma' | null
   function tap(x, y) {
-    if (x < 24 && y > 128 && y < 170) { lampOff = !lampOff; return lampOff ? 'lamp-off' : 'lamp-on'; }
-    if (Math.hypot(x - 119, y - 33) < 13) { if (!comet) comet = 0.001; return 'moon'; }
+    if (x > 20 && x < 49 && y > 151 && y < 168) return 'clock';
+    if ((x < 31 && y > 76 && y < 116) || (x > 143 && y > 104 && y < 150) || (curtTo && y > 40 && y < 150 && Math.abs(x - 100) > (y - 10) * .3)) return 'curtain';
+    if (x < 24 && y > 128 && y < 170) { lampOff = !lampOff; return !lampOff ? 'lamp-on' : curtTo ? 'lamp-shut' : dark < .6 ? 'lamp-day' : 'lamp-off'; }
+    if (dark > .6 && !curtTo && Math.hypot(x - 119, y - 33) < 13) { if (!comet) comet = 0.001; return 'moon'; }
     if (x > 59 && x < 79 && y > 241 && y < 256) { love(69, 242, 2); return 'cat'; }
     for (const [w, who] of [[walkR, 'roma'], [walkN, 'nurken']]) {
       if (who === 'roma' && !last.withRoma) continue;
@@ -157,20 +167,25 @@ export function createRoom() {
 
   return {
     tap, setMode, love,
+    curtain(shut, now) { curtTo = shut ? 1 : 0; if (now) { curt = curtTo; dim = shut && mode === 'sleep' ? 1 : 0; } },
     get posed() { return posed; },
     get nurX() { return walkN.st.x; },
     hold(sec) { const s = walkN.st; s.walking = false; s.wait = sec; s.dir = 'down'; }, // постоять лицом к нам, пока говорит
     draw(ctx, { done, final, outfit, blink, bob, romaHere, clock }, t, dt) {
+      { const [a, b, k] = phaseAt(clock.sky); dark = Math.min(1, (a === 'night' ? 1 - k : 0) + (b === 'night' ? k : 0)); }
+      const step = dt * 1.5; curt += Math.max(-step, Math.min(step, curtTo - curt)); dim += Math.max(-dt, Math.min(dt, (mode === 'sleep' ? 1 : 0) - dim));
+      const open = 1 - curt * curt * (3 - 2 * curt), sun = (1 - dark) * open; // сколько дневного света в комнате
       const frozen = clock.h === 11 && clock.m === 11, wt = frozen ? 0 : t, wdt = frozen ? 0 : dt; // 11:11 — за окном всё замирает
       const up = roomUpgrades(done, final);
       const withRoma = up.roma || romaHere; last.withRoma = withRoma;
       ctx.drawImage(bg, 0, 0);
+      if (sun > 0) { ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = sun; const dl = ctx.createLinearGradient(0, 0, 0, ROOM_H); dl.addColorStop(0, '#4a4668'); dl.addColorStop(.7, '#544a62'); dl.addColorStop(1, '#2c2838'); ctx.fillStyle = dl; ctx.fillRect(0, 0, ROOM_W, ROOM_H); ctx.restore(); }
 
       // --- окно: Алматы + снег + салют ---
       ctx.save();
       ctx.beginPath(); ctx.rect(WIN.x, WIN.y, WIN.w, WIN.h); ctx.clip();
-      view.draw(ctx, wt, WIN.x, WIN.y);
-      if (up.fireworks) {
+      view.draw(ctx, clock.sky, wt, WIN.x, WIN.y);
+      if (up.fireworks && dark > .8) {
         if (Math.random() < dt * 1.2) fireworks.push({ x: WIN.x + 15 + Math.random() * (WIN.w - 30), y: WIN.y + 15 + Math.random() * 40, life: 0, col: ['#ff5a7a', '#ffd25a', '#7ad8ff', '#b88aff'][Math.floor(Math.random() * 4)] });
         for (const f of fireworks) {
           f.life += dt; const r = f.life * 22;
@@ -210,7 +225,13 @@ export function createRoom() {
           if (on) glow(ctx, x + 0.5, y + 0.5, 4, '#ffd27a', 0.3);
         }
       }
+      if (curt > 0) { // полотна едут от краёв к середине
+        const wd = Math.round(16 + (PW - 1 - 16) * (1 - open)), glowDay = (1 - dark) * .3;
+        for (const s of [0, 1]) { ctx.save(); if (s) { ctx.translate(ROOM_W, 0); ctx.scale(-1, 1); } ctx.drawImage(panel, 2, 8, wd, PH); if (glowDay) { ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = glowDay; px(ctx, '#a07a9a', 14, 12, Math.max(0, wd - 12), PH - 8); } ctx.restore(); }
+      }
       ctx.drawImage(cur, 0, 0);
+      // шнурок с кисточкой — за него шторку закрывают и открывают
+      { const sw = Math.round(Math.sin(t * 1.3) * .8), O = '#1a1020'; for (let y = 10; y < 90; y++) px(ctx, y % 3 ? '#c9a05a' : '#8a6a34', 23 + (y > 50 ? sw : 0), y); px(ctx, O, 20 + sw, 89, 7, 12); px(ctx, '#ffd98a', 21 + sw, 90, 5, 3); px(ctx, '#d8344a', 21 + sw, 93, 5, 2); for (let i = 0; i < 5; i++) px(ctx, i % 2 ? '#c9a05a' : '#f2c46b', 21 + sw + i, 95, 1, 5); }
 
       // часы на стене: время телефона
       px(ctx, '#0a0714', 22, 154, 25, 11); px(ctx, '#4a3a6a', 22, 154, 25, 1); px(ctx, '#1a1230', 23, 155, 23, 9);
@@ -231,7 +252,7 @@ export function createRoom() {
       }
 
       // свет из окна на полу
-      ctx.save(); ctx.globalAlpha = 0.07; ctx.fillStyle = '#9fb4ff';
+      ctx.save(); ctx.globalAlpha = (0.07 + sun * .12) * open; ctx.fillStyle = sun > .3 ? '#fff0d8' : '#9fb4ff';
       ctx.beginPath(); ctx.moveTo(WIN.x, FLOOR); ctx.lineTo(WIN.x + WIN.w, FLOOR); ctx.lineTo(WIN.x + WIN.w + 30, ROOM_H); ctx.lineTo(WIN.x - 20, ROOM_H); ctx.fill();
       ctx.restore();
 
@@ -280,7 +301,7 @@ export function createRoom() {
         drawPlaid(ctx, xs, y);
         if (mode === 'sit') xs.forEach((x, i) => drawMug(ctx, x - 7, y - 15, t + i, i ? '#ffd0e0' : '#e6eeff', 2));
         else for (let k = 0; k < 3; k++) { // z-z-z
-          const p = (t * .35 + k / 3) % 1, s = 1 + Math.floor(p * 2.99), zx = Math.round(xs[0] + 16 + p * 14 + Math.sin(p * 7) * 2), zy = Math.round(y - 70 - p * 30);
+          const p = (t * .3 + k / 3) % 1, s = p < .45 ? 1 : 2, zx = Math.round(xs[0] - 22 - p * 5 + Math.sin(p * 7) * 2), zy = Math.round(y - 66 - p * 22);
           ctx.globalAlpha = Math.min(1, p * 5, (1 - p) * 3); for (let i = 0; i < 4; i++) { px(ctx, '#cfe0ff', zx + i * s, zy, s, s); px(ctx, '#cfe0ff', zx + i * s, zy + 3 * s, s, s); } px(ctx, '#cfe0ff', zx + 2 * s, zy + s, s, s); px(ctx, '#cfe0ff', zx + s, zy + 2 * s, s, s); ctx.globalAlpha = 1;
         }
       } else heroes.sort((p, q) => p.st.y - q.st.y).forEach(w => {
@@ -295,7 +316,9 @@ export function createRoom() {
       for (let i = hearts.length - 1; i >= 0; i--) if (hearts[i].t <= 0) hearts.splice(i, 1);
 
       // тёплый свет торшера и общая виньетка
-      if (!lampOff) glow(ctx, 10, 148, 70, '#ffb35c', 0.28);
+      if (dim > 0) { ctx.globalAlpha = dim * .3; px(ctx, '#0a0828', 0, 0, ROOM_W, ROOM_H); ctx.globalAlpha = 1; glow(ctx, 104, 170, 78, '#ffcf8a', dim * .14); } // спит: ровный полумрак, светит только ёлка
+      if (!lampOff) glow(ctx, 10, 148, 70, '#ffb35c', (0.28 - sun * .16) * (1 - dim * .55));
+      else if (curt > .5 || dark < .6) { ctx.globalAlpha = .12 + .3 * Math.max(dark, 1 - open); px(ctx, '#04031a', 0, 0, ROOM_W, ROOM_H); ctx.globalAlpha = 1; }
       else {
         // темнеет вся комната, а в окне проступает созвездие-сердце
         ctx.save(); ctx.fillStyle = 'rgba(4,3,18,.5)'; ctx.beginPath(); ctx.rect(0, 0, ROOM_W, ROOM_H); ctx.rect(WIN.x, WIN.y, WIN.w, WIN.h); ctx.fill('evenodd'); ctx.restore();
@@ -303,10 +326,9 @@ export function createRoom() {
         HSTARS.forEach((p, i) => { const q = HSTARS[(i + 1) % HSTARS.length], n = Math.max(Math.abs(q[0] - p[0]), Math.abs(q[1] - p[1])); for (let k = 0; k < n; k += 2) ctx.fillRect(Math.round(p[0] + (q[0] - p[0]) * k / n), Math.round(p[1] + (q[1] - p[1]) * k / n), 1, 1); });
         HSTARS.forEach(([x, y], i) => { glow(ctx, x + 0.5, y + 0.5, 6, '#ff9ac0', 0.5 + 0.3 * Math.sin(t * 3 + i)); px(ctx, '#ffffff', x, y - 1, 1, 3); px(ctx, '#ffffff', x - 1, y, 3, 1); });
       }
-      if (mode === 'sleep' && !lampOff) { ctx.save(); ctx.fillStyle = 'rgba(4,3,18,.32)'; ctx.beginPath(); ctx.rect(0, 0, ROOM_W, ROOM_H); ctx.rect(WIN.x, WIN.y, WIN.w, WIN.h); ctx.fill('evenodd'); ctx.restore(); }
       glow(ctx, 110, 180, 75, '#ffcf8a', up.garland ? 0.14 : 0.04);
       const v = ctx.createRadialGradient(ROOM_W / 2, ROOM_H * 0.48, ROOM_H * 0.25, ROOM_W / 2, ROOM_H * 0.5, ROOM_H * 0.75);
-      v.addColorStop(0, 'rgba(5,4,15,0)'); v.addColorStop(1, 'rgba(5,4,15,0.55)');
+      v.addColorStop(0, 'rgba(5,4,15,0)'); v.addColorStop(1, `rgba(5,4,15,${.55 - sun * .3})`);
       ctx.fillStyle = v; ctx.fillRect(0, 0, ROOM_W, ROOM_H);
     }
   };
