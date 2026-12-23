@@ -3,6 +3,7 @@
 // Бесконечный режим (если игра его умеет): g.ui.endless = true, игра считает очки и в конце зовёт g.over(score); рекорд — save.best.
 import { reactive, computed } from 'vue';
 import { store, gameSave } from '../../store.js';
+import { sfx } from '../../audio/sfx.js';
 
 export function useLevels(day, levels, { reset = () => {} } = {}) {
   const save = gameSave(day);
@@ -17,11 +18,11 @@ export function useLevels(day, levels, { reset = () => {} } = {}) {
     start() { if (ui.phase === 'play') return; reset(); ui.phase = 'play'; },
     clear(stars = 3) {
       if (ui.phase !== 'play') return;
-      ui.phase = 'clear'; ui.stars = stars;
+      ui.phase = 'clear'; ui.stars = stars; sfx('win', stars);
       save.stars[ui.level] = Math.max(save.stars[ui.level] || 0, stars);
       save.reached = Math.max(save.reached, ui.level + 1);
     },
-    fail() { if (ui.phase === 'play') ui.phase = 'fail'; },
+    fail() { if (ui.phase === 'play') { ui.phase = 'fail'; sfx('lose'); } },
     next() {
       if (ui.phase !== 'clear') return;
       if (ui.single) return g.toMenu();
@@ -38,7 +39,7 @@ export function useLevels(day, levels, { reset = () => {} } = {}) {
       if (ui.phase !== 'play') return;
       ui.score = score; ui.newBest = score > (save.best || 0);
       if (ui.newBest) save.best = score;
-      ui.phase = 'over';
+      ui.phase = 'over'; sfx(ui.newBest ? 'win' : 'lose', 3);
     }
   };
   return g;

@@ -10,6 +10,7 @@ import LevelShell from './shared/LevelShell.vue';
 import { useLevels } from './shared/useLevels.js';
 import { bayer, makeCanvas, glow } from '../pixel/util.js';
 import { store } from '../store.js';
+import { sfx } from '../audio/sfx.js';
 import { findEgg } from '../data/eggs.js';
 
 const emit = defineEmits(['win', 'exit']);
@@ -57,12 +58,12 @@ function drop() {
   if (g.ui.phase !== 'play' || done || cool > 0) return;
   const r = T[cur][1];
   items.push({ id: uid++, x: clampX(aimX, r), y: DROP_Y, vx: 0, vy: 30, r, t: cur, age: 0 });
-  hud.drops++; cool = .45;
+  hud.drops++; cool = .45; sfx('drop');
   cur = hud.next; hud.next = rollTier();
 }
 function merge(a, b) {
   const t = a.t + 1, r = T[t][1];
-  a.dead = b.dead = true;
+  a.dead = b.dead = true; sfx('merge', t);
   hud.score += t * (t + 1) / 2;                      // очки: 1, 3, 6, 10, … — крупные слияния дороже
   const it = { id: uid++, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, vx: (a.vx + b.vx) / 2, vy: Math.min(a.vy, b.vy) - 30, r, t, age: .3 };
   items.push(it);
@@ -110,7 +111,7 @@ function update(dt) {
   // кот толкает коробку
   if (catOn() && !done) {
     catT -= dt;
-    if (catT <= 0) { catT = 10 + Math.random() * 5; paw = .7; pawSide = Math.random() < .5 ? -1 : 1; for (const a of items) { a.vx += -pawSide * (30 + Math.random() * 40); a.vy -= 50 + Math.random() * 40; } say('Кот толкнул коробку!'); }
+    if (catT <= 0) { catT = 10 + Math.random() * 5; paw = .7; pawSide = Math.random() < .5 ? -1 : 1; for (const a of items) { a.vx += -pawSide * (30 + Math.random() * 40); a.vy -= 50 + Math.random() * 40; } say('Кот толкнул коробку!'); sfx('meow'); }
   }
   paw = Math.max(0, paw - dt);
   // переполнение

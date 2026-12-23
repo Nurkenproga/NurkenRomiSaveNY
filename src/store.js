@@ -23,6 +23,7 @@ export const store = reactive({
   games: saved.games || {},
   look: saved.look || { roma: 'walk' },   // надетый наряд (гардероб)
   seen: saved.seen || [],               // награды за звёзды, которые Рома уже видела (для значка «новое»)
+  sfx: saved.sfx ?? saved.music !== false, // звуковые эффекты (src/audio/sfx.js)
   music: saved.music !== false,          // фоновая музыка (кнопка в комнате)
   romaHere: !!saved.romaHere,           // Рома гуляет рядом в комнате (кнопка)             // прогресс внутри игр: { [день]: { reached: открытых уровней, stars: [★ за уровень] } }
   dev: isAdmin() // тестовый/админ режим для Нуркена
@@ -30,7 +31,7 @@ export const store = reactive({
 
 watch(store, () => {
   localStorage.setItem(KEY, JSON.stringify({
-    done: [...store.done], final: store.final, introSeen: store.introSeen, outfit: store.outfit, secrets: [...store.secrets], games: store.games, look: store.look, romaHere: store.romaHere, music: store.music, seen: store.seen
+    done: [...store.done], final: store.final, introSeen: store.introSeen, outfit: store.outfit, secrets: [...store.secrets], games: store.games, look: store.look, romaHere: store.romaHere, music: store.music, sfx: store.sfx, seen: store.seen
   }));
 }, { deep: true });
 

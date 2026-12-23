@@ -10,6 +10,7 @@ import { useLevels } from './shared/useLevels.js';
 import { bayer, makeCanvas, glow } from '../pixel/util.js';
 import { drawHero } from '../pixel/walker.js';
 import { store } from '../store.js';
+import { sfx } from '../audio/sfx.js';
 import { findEgg } from '../data/eggs.js';
 
 const emit = defineEmits(['win', 'exit']);
@@ -87,6 +88,7 @@ function move(dir) {                                  // dir: 'left'|'right'|'up
   if (!moved) return;
   undo.push(before); if (undo.length > 3) undo.shift();
   hud.moves++;
+  { const m = Math.max(0, ...tiles.value.filter(x => x.pop).map(x => x.t)); m ? sfx('merge', m) : sfx('slide'); }
   spawn();
   if ((g.ui.endless || g.L().phone) && hud.moves >= nextPhone && !live().some(x => x.kind === 'phone')) { spawn('phone'); nextPhone = hud.moves + 12 + Math.floor(Math.random() * 8); }
   tiles.value = [...tiles.value];
@@ -106,6 +108,7 @@ function stuck() {
 function tapTile(x) {
   if (x.kind !== 'phone' || g.ui.phase !== 'play') return;
   x.gone = true; tiles.value = [...tiles.value]; setTimeout(() => { tiles.value = live(); }, 130);
+  sfx('msg');
   g.save.msgs = (g.save.msgs || 0) + 1; // пасхалка «На связи»: 7 прочитанных сообщений за всё время
   if (g.save.msgs >= 7 && findEgg('chat')) return say('Пасхалка! 7 сообщений прочитано ♥', 2400);
   say('Нуркен: ' + MSGS[Math.floor(Math.random() * MSGS.length)], 1800);
@@ -114,7 +117,7 @@ function coffee() {
   if (g.ui.phase !== 'play' || done || !undo.length || hud.coffee <= 0) return;
   const s = undo.pop();
   tiles.value = s.tiles.map(x => ({ ...x })); hud.moves = s.moves; nextPhone = s.nextPhone; hud.best = s.best; hud.score = s.score;
-  hud.coffee--; hud.used++; say('Глоток кофе — и будто хода не было');
+  hud.coffee--; hud.used++; sfx('pour'); say('Глоток кофе — и будто хода не было');
 }
 function win() {
   done = true;

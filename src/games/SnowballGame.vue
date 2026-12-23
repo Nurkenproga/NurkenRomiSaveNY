@@ -9,6 +9,7 @@ import { useLevels } from './shared/useLevels.js';
 import { bayer, makeCanvas, makeSnow, drawSnow, glow, mulberry } from '../pixel/util.js';
 import { drawHero } from '../pixel/walker.js';
 import { store } from '../store.js';
+import { sfx } from '../audio/sfx.js';
 
 const emit = defineEmits(['win', 'exit']);
 const W = 162, H = 288, RX = 81, RY = 284;
@@ -55,20 +56,21 @@ function tapAt(x, y) {
     const d = Math.abs(x - p.x) + Math.abs(y - (top + by) / 2) * .5;
     if (d < bd) { bd = d; best = p; }
   }
-  throwT = .25;
+  throwT = .25; sfx('throw');
   balls.push({ x0: RX + 4, y0: RY - 30, x1: x, y1: y, t: 0 });
   if (!best) return;
   if (finishing) return;
   if (best.kind === 'nurken') {
-    best.state = 'down'; best.hitT = .4; hud.hearts--; flash = .25;
+    best.state = 'down'; best.hitT = .4; hud.hearts--; flash = .25; sfx('hit');
     say(['Эй, это же я!', 'Ай! За что?', 'Я на твоей стороне!'][Math.floor(Math.random() * 3)]);
     if (hud.hearts <= 0) { g.fail(); }
     return;
   }
-  best.hp--; best.hitT = .2;
+  best.hp--; best.hitT = .2; sfx('splat');
   if (best.hp > 0) { puff(best.x, HOLES[best.h][1] - 20, 5); return; }
   best.state = 'down'; best.stay = 0;
   const pts = best.kind === 'gold' ? 3 : best.kind === 'big' ? 2 : 1;
+  if (pts > 1) sfx('coin');
   hud.score += pts; puff(best.x, HOLES[best.h][1] - 20, 10);
   if (pts > 1) say(`+${pts}!`);
   if (hud.score >= g.L().goal && !finishing) { finishing = true; winT = setTimeout(() => g.clear(Math.max(1, hud.hearts - (hud.left < g.L().time * .25 ? 1 : 0))), 600); }

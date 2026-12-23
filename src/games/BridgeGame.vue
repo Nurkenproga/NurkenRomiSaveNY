@@ -10,6 +10,7 @@ import { useLevels } from './shared/useLevels.js';
 import { drawHero } from '../pixel/walker.js';
 import { px, glow, bayer, makeSnow, drawSnow } from '../pixel/util.js';
 import { store } from '../store.js';
+import { sfx } from '../audio/sfx.js';
 
 const emit = defineEmits(['win', 'exit']);
 const W = 162, H = 288, G = 206; // G — уровень настила моста
@@ -61,12 +62,12 @@ function spawn() {
 
 function jump() {
   if (g.ui.phase !== 'play' || roma.fall || endT) return;
-  if (roma.y >= G - 0.5) { roma.vy = -170; roma.jumps = 1; }
-  else if (roma.jumps === 1) { roma.vy = -155; roma.jumps = 2; }
+  if (roma.y >= G - 0.5) { roma.vy = -170; roma.jumps = 1; sfx('jump'); }
+  else if (roma.jumps === 1) { roma.vy = -155; roma.jumps = 2; sfx('jump2'); }
 }
 function hurt() {
   if (roma.hurt > 0) return;
-  hud.hearts--; roma.hurt = 1.4; flash = 0.25;
+  hud.hearts--; roma.hurt = 1.4; flash = 0.25; sfx(roma.fall ? 'fall' : 'hit');
   if (hud.hearts <= 0) g.fail();
 }
 
@@ -97,7 +98,7 @@ function update(dt) {
     if (o.kind === 'hole') continue;
     const ot = o.y != null ? o.y - o.h : G - o.h, ob = o.y != null ? o.y : G;
     if (box.r > o.x && box.l < o.x + o.w && box.b > ot + 1 && box.t < ob) {
-      if (o.kind === 'tulip') { o.dead = true; hud.tulips++; }
+      if (o.kind === 'tulip') { o.dead = true; hud.tulips++; sfx('star', hud.tulips % 6); }
       else if (!roma.fall) { hurt(); }
     }
   }

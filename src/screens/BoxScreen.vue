@@ -5,6 +5,7 @@ import PixelStage from '../components/PixelStage.vue';
 import OrnamentIcon from '../components/OrnamentIcon.vue';
 import { DAYS } from '../data/days.js';
 import { noteFor } from '../data/notes.js';
+import { sfx } from '../audio/sfx.js';
 import { px, glow, ditherV, makeSnow, drawSnow } from '../pixel/util.js';
 
 const props = defineProps({ day: Number });
@@ -41,7 +42,7 @@ onMounted(() => {
   px(y, GOLD, 20, 10, 6, 9); px(y, GOLD_L, 20, 10, 1, 9);
 });
 
-function open() { if (phase.value !== 'closed') return; phase.value = 'open'; setTimeout(() => (phase.value = 'note'), 1800); }
+function open() { if (phase.value !== 'closed') return; phase.value = 'open'; sfx('open'); setTimeout(() => (phase.value = 'note'), 1800); }
 </script>
 
 <template>

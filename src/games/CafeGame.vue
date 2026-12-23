@@ -9,6 +9,7 @@ import { useLevels } from './shared/useLevels.js';
 import { bayer, makeCanvas, makeSnow, drawSnow, glow, mulberry } from '../pixel/util.js';
 import { drawHero } from '../pixel/walker.js';
 import { store } from '../store.js';
+import { sfx } from '../audio/sfx.js';
 
 const emit = defineEmits(['win', 'exit']);
 const W = 162, H = 288, SLOTS = [29, 81, 133], BAR = 122, WALK = 204, RUN = 190, POUR = 2.2;
@@ -44,7 +45,7 @@ const KINDS = ['cat0', 'cat1', 'cat2', 'dog', 'gull', 'snow'];
 function arrive() {
   const L = cfg(), free = [0, 1, 2].filter(i => !guests[i]);
   if (!free.length || come >= L.n) return false;
-  come++;
+  come++; sfx('ding');
   const nur = L.nurken && come % 6 === 4;
   let kind = nur ? 'nurken' : KINDS[Math.floor(Math.random() * KINDS.length)];
   if (kind === lastKind) kind = KINDS[(KINDS.indexOf(kind) + 1) % KINDS.length];
@@ -63,14 +64,15 @@ function act(q) {
   if (q.do === 'take') {
     const id = cfg().menu[q.i];
     if (hud.tray.length >= 3) return say('Поднос полный! Тапни на Рому, чтобы очистить');
-    hud.tray.push(id); if (id in stock) stock[id] = POUR; return;
+    hud.tray.push(id); if (id in stock) { stock[id] = POUR; sfx('pour'); } else sfx('pop'); return;
   }
   const c = guests[q.i]; if (!c || c !== q.who || !hud.tray.length) { if (c && c === q.who) say('Поднос пустой', 800); return; }
   const need = [...c.order], any = need[0] === 'any';
   let ok = any;
   if (!any) { ok = need.length === hud.tray.length; for (const t of hud.tray) { const k = need.indexOf(t); if (k < 0) ok = false; else need.splice(k, 1); } }
-  if (!ok) { errors++; c.mad = .5; c.left = Math.max(.5, c.left - c.max * .2); say('Это не мой заказ!', 900); return; }
+  if (!ok) { errors++; c.mad = .5; sfx('wrong'); c.left = Math.max(.5, c.left - c.max * .2); say('Это не мой заказ!', 900); return; }
   if (any) { hud.tray.shift(); for (const o of guests) if (o) o.left = o.max; say('Нуркен: Самое вкусное, потому что от тебя ♥', 2000); } else hud.tray = [];
+  sfx(any ? 'gold' : 'coin');
   hud.served++; hud.coins += any ? 5 : c.order.length * 2 + (c.left > c.max / 2 ? 1 : 0);
   float(SLOTS[q.i], 96, 'heart'); guests[q.i] = null; inT = Math.min(inT, 1.2);
 }
@@ -82,7 +84,7 @@ function update(dt) {
   guests.forEach((c, i) => {
     if (!c) return;
     c.in = Math.min(1, c.in + dt * 3); c.left -= dt; c.mad = Math.max(0, c.mad - dt);
-    if (c.left <= 0) { guests[i] = null; hud.hearts--; float(SLOTS[i], 96, 'no'); say(c.kind === 'nurken' ? 'Нуркен: Я зайду попозже!' : 'Гость не дождался…'); }
+    if (c.left <= 0) { guests[i] = null; hud.hearts--; sfx('fall'); float(SLOTS[i], 96, 'no'); say(c.kind === 'nurken' ? 'Нуркен: Я зайду попозже!' : 'Гость не дождался…'); }
   });
   if (hud.hearts <= 0) { done = true; endT = setTimeout(() => (g.ui.endless ? g.over(hud.coins) : g.fail()), 900); return; }
   // Рома
@@ -196,7 +198,7 @@ function press(e) {
   if (g.ui.phase !== 'play' || done) return;
   if (y > 214) station(Math.min(cfg().menu.length - 1, Math.max(0, Math.floor(x / (W / cfg().menu.length)))));
   else if (y > 20 && y < 148) guest(Math.min(2, Math.max(0, Math.floor(x / (W / 3)))));
-  else if (Math.abs(x - roma.x) < 26 && (hud.tray.length || queue.length)) { hud.tray = []; queue = []; say('Поднос пустой', 700); }
+  else if (Math.abs(x - roma.x) < 26 && (hud.tray.length || queue.length)) { hud.tray = []; queue = []; sfx('whoosh'); say('Поднос пустой', 700); }
 }
 onBeforeUnmount(() => { clearTimeout(msgT); clearTimeout(endT); if (window.__cafe?.g === g) delete window.__cafe; });
 </script>

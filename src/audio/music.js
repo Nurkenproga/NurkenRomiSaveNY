@@ -105,6 +105,8 @@ export function setMusic(on) {
 export function initMusic() {
   const first = () => { if (store.music) start(); window.removeEventListener('pointerdown', first); };
   window.addEventListener('pointerdown', first);
+  // айфон разрешает звук только на отпускании пальца — будим, если после нажатия не проснулся
+  for (const e of ['pointerup', 'touchend']) window.addEventListener(e, () => { if (store.music && ac && ac.state === 'suspended') ac.resume(); }, { passive: true });
   document.addEventListener('visibilitychange', () => { if (!ac) return; document.hidden ? stop() : store.music && start(); });
 }
 // включить конкретную песню (кнопка «включить» в наградах)
@@ -120,12 +122,4 @@ export const songNotes = id => parse(T[id].mel);
 export function hushMusic(on) {
   hushed = on;
   if (ac && ac.state === 'running' && store.music) playTrack();
-}
-// одна нота по тапу; если музыка выключена кнопкой — молчим
-export function playNote(f, dur = 0.3) {
-  if (!store.music) return;
-  if (!ac) start();
-  if (!ac || ac.state !== 'running') return;
-  tone(f, ac.currentTime + 0.005, dur, 'square', 0.1, master);
-  tone(f / 2, ac.currentTime + 0.005, dur, 'triangle', 0.14, master);
 }

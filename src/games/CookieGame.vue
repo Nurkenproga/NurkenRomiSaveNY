@@ -10,6 +10,7 @@ import { useLevels } from './shared/useLevels.js';
 import { bayer, makeCanvas, glow } from '../pixel/util.js';
 import { drawHero } from '../pixel/walker.js';
 import { store } from '../store.js';
+import { sfx } from '../audio/sfx.js';
 
 const emit = defineEmits(['win', 'exit']);
 const W = 162, H = 288, CX = 81, CY = 136;
@@ -110,9 +111,9 @@ function tapOven() {
   if (hud.stage !== 'oven' || msgT > 0) return;
   hud.tries++;
   const d = Math.abs(heat - zone);
-  if (d <= .04) { perfect = true; hud.msg = 'Идеально!'; }
-  else if (d <= .15) { hud.msg = 'Неплохо!'; }
-  else { hud.msg = heat < zone ? 'Сыровато… ещё раз' : 'Подгорело… ещё раз'; msgT = 1.3; return; }
+  if (d <= .04) { perfect = true; hud.msg = 'Идеально!'; sfx('gold'); }
+  else if (d <= .15) { hud.msg = 'Неплохо!'; sfx('ding'); }
+  else { hud.msg = heat < zone ? 'Сыровато… ещё раз' : 'Подгорело… ещё раз'; msgT = 1.3; sfx('wrong'); return; }
   baked = heat; msgT = 1.1;
   setTimeout(() => { if (g.ui.phase === 'play') { hud.stage = 'icing'; hud.msg = ''; } }, 1100);
 }
@@ -141,7 +142,7 @@ function move(e) {
   cur.push(p); total++;
   if (segDist(p, s[di - 1], s[di]) > NEAT) mess++;
   if (Math.hypot(p[0] - s[di][0], p[1] - s[di][1]) <= HIT) {
-    cur.push(s[di].slice()); di++;
+    cur.push(s[di].slice()); di++; sfx('tick', di % 8);
     if (di >= s.length) {               // линия закончена
       drawing = false; si++; di = 0;
       if (si >= strokes.length) finish();

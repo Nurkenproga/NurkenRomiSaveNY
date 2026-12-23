@@ -4,6 +4,7 @@ import { ref, computed, onBeforeUnmount } from 'vue';
 import PixelStage from '../components/PixelStage.vue';
 import { createRoom, ROOM_W, ROOM_H } from '../scenes/room.js';
 import { store } from '../store.js';
+import { sfx } from '../audio/sfx.js';
 import { DAYS, FINAL_DATE, unlockTime, nowMs } from '../data/days.js';
 import { Pixel } from '../pixel/sprites.js';
 import Wardrobe from '../components/Wardrobe.vue';
@@ -47,6 +48,12 @@ function nextOutfit(name) {
   const list = Pixel.outfits(name), i = list.findIndex(o => o.id === store.outfit[name]);
   store.outfit = { ...store.outfit, [name]: list[(i + 1) % list.length].id };
 }
+// кнопка по кругу: музыка (и звуки) → только звуки → тихо
+function nextSound() {
+  if (store.music) { setMusic(false); store.sfx = true; }
+  else if (store.sfx) store.sfx = false;
+  else { store.sfx = true; setMusic(true); }
+}
 const toast = ref('');
 let toastT = 0;
 function say(s, ms = 2400) { toast.value = s; clearTimeout(toastT); toastT = setTimeout(() => toast.value = '', ms); }
@@ -57,6 +64,7 @@ let pets = 0, pokes = 0;
 function tapRoom(e) {
   const r = e.currentTarget.getBoundingClientRect();
   const hit = room.tap((e.clientX - r.left) / r.width * ROOM_W, (e.clientY - r.top) / r.height * ROOM_H);
+  if (hit) sfx({ cat: 'meow', nurken: 'pop', roma: 'star', moon: 'whoosh' }[hit] || 'click');
   if (hit === 'cat') { pets++; pets >= 5 && findEgg('purr') ? say('Пасхалка! Мурчалка: котик теперь твой ♥', 3000) : say(pets % 2 ? 'Мур…' : 'Мррр-мяу!', 1200); }
   if (hit === 'nurken') { pokes++; pokes >= 7 && findEgg('poke') ? say('Пасхалка! Нуркен сдаётся: его бомбер — в «нарядах»', 3400) : say(POKES[(pokes - 1) % POKES.length], 1600); }
   if (hit === 'roma') say('Это ты. Красивая ♥', 1600);
@@ -91,7 +99,7 @@ const fresh = computed(() => MILESTONES.some(m => stars.value >= m.stars && !sto
         <span class="ic"><PixIcon n="heart" /></span>{{ store.romaHere ? 'вместе' : 'к ёлке' }}
       </button>
       <button class="side" @click="wardrobe = true"><span class="ic"><PixIcon n="dress" /></span>наряды</button>
-      <button class="side" :class="{ off: !store.music }" @click="setMusic(!store.music)"><span class="ic"><PixIcon :n="store.music ? 'note' : 'mute'" /></span>{{ store.music ? 'музыка' : 'тихо' }}</button>
+      <button class="side" :class="{ off: !store.music && !store.sfx }" @click="nextSound"><span class="ic"><PixIcon :n="store.music ? 'note' : store.sfx ? 'bell' : 'mute'" /></span>{{ store.music ? 'музыка' : store.sfx ? 'звуки' : 'тихо' }}</button>
     </div>
     <Wardrobe v-if="wardrobe" @close="wardrobe = false" />
     <Rewards v-if="rewards" @close="rewards = false" />

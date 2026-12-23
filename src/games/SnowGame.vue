@@ -1,7 +1,7 @@
 <script setup>
 // День 1 · «Первый снег». Рома ловит снежинки на ночной улице Стамбула. 5 уровней, ~10 минут.
 // Пасхалка: котик на крыше прячет осколок ключа (1/7) — тапнуть по нему.
-import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue';
+import { ref, reactive, computed, onMounted, onBeforeUnmount, watch } from 'vue';
 import PixelStage from '../components/PixelStage.vue';
 import StarsRow from '../components/StarsRow.vue';
 import StoryCard from '../components/StoryCard.vue';
@@ -9,6 +9,7 @@ import { createStreet, drawCat, lampLight, W, H, GROUND, LAMPS, CAT, HOUSES } fr
 import { drawHero } from '../pixel/walker.js';
 import { px, glow, makeCanvas, makeSnow, drawSnow } from '../pixel/util.js';
 import { store, gameSave } from '../store.js';
+import { sfx } from '../audio/sfx.js';
 
 const emit = defineEmits(['win', 'exit']);
 
@@ -68,6 +69,7 @@ function nextLevel() {
 function toMenu() { ui.single = false; ui.phase = 'menu'; }
 function pick(i) { if (i > save.reached || i > 4) return; ui.level = i; ui.single = true; resetLevel(); ui.phase = 'intro'; }
 function playAll() { ui.level = 0; ui.single = false; resetLevel(); ui.phase = 'intro'; }
+watch(() => ui.phase, p => { if (p === 'clear') sfx('win', ui.stars); if (p === 'fail') sfx('lose'); });
 let toastT = 0;
 function say(m) { ui.toast = m; clearTimeout(toastT); toastT = setTimeout(() => (ui.toast = ''), 2600); }
 
@@ -120,9 +122,9 @@ function update(t, dt) {
     if (!it.gone && hx < (it.type === 'letter' ? 11 : 9) && it.y > top && it.y < GROUND - 14) {
       it.gone = true;
       if (it.type === 'ice') {
-        if (roma.hurt <= 0) { ui.hearts--; roma.hurt = 1.2; flash = 0.25; ui.combo = 0; if (ui.hearts <= 0) ui.phase = 'fail'; }
-      } else if (it.type === 'letter') { ui.got++; ui.combo++; letterT = 0.8; if (ui.got >= lv.letters.length) clearLevel(); }
-      else { ui.caught += it.type === 'gold' ? 3 : 1; ui.combo++; if (ui.combo > 0 && ui.combo % 10 === 0) ui.caught += 2; }
+        if (roma.hurt <= 0) { ui.hearts--; roma.hurt = 1.2; flash = 0.25; sfx('hit'); ui.combo = 0; if (ui.hearts <= 0) ui.phase = 'fail'; }
+      } else if (it.type === 'letter') { ui.got++; ui.combo++; letterT = 0.8; sfx('gold'); if (ui.got >= lv.letters.length) clearLevel(); }
+      else { it.type === 'gold' ? sfx('gold') : sfx('tick', ui.combo % 10); ui.caught += it.type === 'gold' ? 3 : 1; ui.combo++; if (ui.combo > 0 && ui.combo % 10 === 0) ui.caught += 2; }
     }
     if (!it.gone && it.y >= GROUND) {
       it.gone = true;
@@ -202,7 +204,7 @@ function toScene(e) { const r = root.value.getBoundingClientRect(); return { x: 
 function down(e) {
   const p = toScene(e);
   if (Math.abs(p.x - CAT.x) < 9 && Math.abs(p.y - CAT.y) < 8 && !store.secrets.has('hat')) {
-    store.secrets = new Set([...store.secrets, 'hat']);
+    store.secrets = new Set([...store.secrets, 'hat']); sfx('egg');
     return say('✦ Котик отдал тебе новогоднюю шапку! Загляни в гардероб 🎅');
   }
   if (ui.phase === 'play') roma.tx = Math.max(6, Math.min(W - 6, p.x));

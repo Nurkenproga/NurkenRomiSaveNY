@@ -11,6 +11,7 @@ import { bayer, makeCanvas, makeSnow, drawSnow, glow, mulberry } from '../pixel/
 import { drawHero } from '../pixel/walker.js';
 import { findEgg, hasEgg } from '../data/eggs.js';
 import { store } from '../store.js';
+import { sfx } from '../audio/sfx.js';
 
 const emit = defineEmits(['win', 'exit']);
 const W = 162, H = 288, C = 16, COLS = 9, ROWS = 13, X0 = 9, Y0 = 58;
@@ -77,12 +78,13 @@ function turn(d) {
 }
 function join(fur, n = 1) {
   for (let i = 0; i < n; i++) cats.push(fur);
-  hud.cats = cats.length; hud.score += 10 * n;
+  hud.cats = cats.length; hud.score += 10 * n; sfx('meow');
   if (g.ui.endless && Math.floor(hud.score / 100) > Math.floor((hud.score - 10 * n) / 100)) say('Быстрее!');
 }
 function puff(c, col) { for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28; puffs.push({ x: X0 + c[0] * C + 8, y: Y0 + c[1] * C + 8, vx: Math.cos(a) * 26, vy: Math.sin(a) * 26, t: .5, col }); } }
 function crash(why) {
   if (done) return;
+  sfx(why === 'Гав!' ? 'bark' : 'hit');
   hud.hearts--; dir = null; queue = []; prog = 0; ghost = 2.6; hop = .4;
   for (let i = 0; i < 2 && cats.length; i++) { const c = path[cats.length], fur = cats.pop(); if (c) runaway.push({ x: c[0], y: c[1], fur, t: 1, d: i ? 1 : -1 }); }
   hud.cats = cats.length; puff(path[0], '#ffffff');
@@ -100,7 +102,7 @@ function step() {
   if (ghost <= 0 && path.slice(1, cats.length).some(c => same(c, n))) return crash('Ой, хвостик!');
   path.unshift(n); if (path.length > 60) path.pop();
   if (food && same(food.c, n)) { join(food.fur); puff(n, FUR[food.fur][0]); spawnCat(); }
-  if (fish && same(fish.c, n)) { join(Math.floor(Math.random() * FUR.length), 2); puff(n, '#7ad8ff'); fish = null; fishIn = 9; say('Рыбка! +2 котика'); }
+  if (fish && same(fish.c, n)) { join(Math.floor(Math.random() * FUR.length), 2); puff(n, '#7ad8ff'); sfx('gold'); fish = null; fishIn = 9; say('Рыбка! +2 котика'); }
   if (black && same(black.c, n)) { black = null; join(9); puff(n, '#ffd25a'); findEgg('blackcat') ? say('Пасхалка! Это же кот из нашей комнаты!', 2600) : say('Мур!'); }
   if (!g.ui.endless && cats.length >= g.L().goal) { done = true; say('Все котики в сборе!'); endT = setTimeout(() => g.clear(hud.hearts), 1500); }
 }

@@ -8,7 +8,8 @@ import LevelShell from './shared/LevelShell.vue';
 import { useLevels } from './shared/useLevels.js';
 import { bayer, makeCanvas, glow, mulberry } from '../pixel/util.js';
 import { drawHero } from '../pixel/walker.js';
-import { songNotes, playNote, hushMusic } from '../audio/music.js';
+import { songNotes, hushMusic } from '../audio/music.js';
+import { sfx, playNote } from '../audio/sfx.js';
 import { store } from '../store.js';
 
 const emit = defineEmits(['win', 'exit']);
@@ -50,9 +51,9 @@ function tap(c) {
   if (g.ui.phase !== 'play' || done) return;
   const n = notes.find(k => !k.st && k.c === c && Math.abs(k.t - clock) <= GOOD + .04);
   ringHit[c] = .15;
-  if (!n) { if (notes.some(k => !k.st && k.t - clock < FLY)) { stray++; hud.combo = 0; word('рано'); } return; }
+  if (!n) { if (notes.some(k => !k.st && k.t - clock < FLY)) { stray++; hud.combo = 0; sfx('wrong'); word('рано'); } return; }
   const d = Math.abs(n.t - clock), x = COLS_X[g.L().cols][c];
-  n.st = 'hit'; hud.hit++; hud.combo++; playNote(n.f, Math.max(.18, n.d));
+  n.st = 'hit'; hud.hit++; hud.combo++; playNote(n.f, Math.max(.18, n.d)); sfx('boom');
   word(d <= PERFECT ? 'идеально!' : 'хорошо');
   burst(x, RING, n.col, d <= PERFECT ? 34 : 20, d <= PERFECT ? 46 : 32); flash = d <= PERFECT ? .16 : .08;
 }
@@ -65,7 +66,7 @@ function update(dt) {
   ringHit = ringHit.map(v => Math.max(0, v - dt));
   for (const n of notes) if (!n.st && clock - n.t > GOOD) { n.st = 'miss'; hud.combo = 0; word('мимо'); }
   if (!done && clock >= endAt) {
-    done = true; finale = .01;
+    done = true; finale = .01; sfx('boom');
     if (accuracy() >= .55 && !g.ui.endless) {
       if (g.ui.level === 4) { sky(RL, 22, 60, 5, '#ffd25a'); sky(HEART, 63, 62, 5, '#ff5a8a'); sky(NL, 112, 60, 5, '#ffd25a'); }
       else for (let i = 0; i < 4; i++) burst(30 + i * 34, 60 + (i % 2) * 26, COLORS[i], 26, 40);

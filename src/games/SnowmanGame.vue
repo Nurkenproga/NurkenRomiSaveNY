@@ -9,6 +9,7 @@ import { useLevels } from './shared/useLevels.js';
 import { bayer, makeCanvas, makeSnow, drawSnow, mulberry } from '../pixel/util.js';
 import { drawHero } from '../pixel/walker.js';
 import { store } from '../store.js';
+import { sfx } from '../audio/sfx.js';
 
 const emit = defineEmits(['win', 'exit']);
 const W = 162, H = 288, GROUND = 262, CX = 81;
@@ -50,7 +51,7 @@ let now = 0;
 function drop() {
   if (g.ui.phase !== 'play' || fall || done) return;
   const [x, y] = hangPos(now);
-  fall = { x, y, r: ball.r, vy: 0 };
+  fall = { x, y, r: ball.r, vy: 0 }; sfx('whoosh');
   ball = null;
 }
 
@@ -58,12 +59,12 @@ function land() {
   const tp = top(), d = fall.x - tp.x;
   if (Math.abs(d) > tp.r * .85) {                       // промах — скатывается
     lost.push({ x: fall.x, y: fall.y, r: fall.r, vx: Math.sign(d || 1) * 40, vy: 0, t: 1.5 });
-    fall = null; hud.hearts--; hud.perfect = 0; say('Мимо!');
+    fall = null; hud.hearts--; hud.perfect = 0; sfx('fall'); say('Мимо!');
     if (hud.hearts <= 0) { g.fail(); return; }
     newBall(); return;
   }
-  let x = fall.x;
-  if (Math.abs(d) <= 2) { x = tp.x; hud.perfect++; hud.pf++; say(hud.perfect >= 3 ? `Идеально ×${hud.perfect}!` : 'Идеально!'); for (let i = 0; i < 10; i++) sparks.push({ x: x + (Math.random() - .5) * fall.r * 2, y: tp.y - tp.r, vx: (Math.random() - .5) * 40, vy: -20 - Math.random() * 30, t: .6 }); }
+  let x = fall.x; sfx('thud');
+  if (Math.abs(d) <= 2) { x = tp.x; hud.perfect++; hud.pf++; sfx('star', hud.perfect); say(hud.perfect >= 3 ? `Идеально ×${hud.perfect}!` : 'Идеально!'); for (let i = 0; i < 10; i++) sparks.push({ x: x + (Math.random() - .5) * fall.r * 2, y: tp.y - tp.r, vx: (Math.random() - .5) * 40, vy: -20 - Math.random() * 30, t: .6 }); }
   else hud.perfect = 0;
   stack.push({ x, y: tp.y - tp.r - fall.r + 2, r: fall.r });
   fall = null; hud.h = stack.length;

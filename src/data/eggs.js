@@ -2,6 +2,7 @@
 // hint — подсказка, пока не найдено; text — что написано после находки. ✎ тексты — черновики, Нуркен правит.
 // Новая пасхалка: строка здесь + findEgg('id') в месте находки.
 import { store } from '../store.js';
+import { sfx } from '../audio/sfx.js';
 
 export const EGGS = [
   { id: 'hat', name: 'Котик на крыше', hint: 'Игра 20 декабря. Когда темно, посмотри на крыши.', text: 'Он сторожил твою новогоднюю шапку.' },
@@ -24,5 +25,6 @@ export const eggCount = () => EGGS.filter(e => hasEgg(e.id)).length;
 export function findEgg(id) {
   if (hasEgg(id)) return false;
   store.secrets = new Set([...store.secrets, id]);
+  sfx('egg');
   return true;
 }

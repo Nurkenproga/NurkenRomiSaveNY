@@ -9,6 +9,7 @@ import { useLevels } from './shared/useLevels.js';
 import { drawHero } from '../pixel/walker.js';
 import { px, glow, bayer } from '../pixel/util.js';
 import { store } from '../store.js';
+import { sfx } from '../audio/sfx.js';
 
 const emit = defineEmits(['win', 'exit']);
 const W = 162, H = 288;
@@ -76,6 +77,7 @@ function taps(c) { for (let k = 0; k < 4; k++) if (rot(cur(c), k) === c.base) re
 
 // ток: обход от розетки по взаимным соединениям
 function flow() {
+  const was = hud.lit;
   for (const c of grid.flat()) if (c) c.lit = false;
   const q = [src]; src.lit = true;
   while (q.length) {
@@ -86,6 +88,7 @@ function flow() {
     }
   }
   hud.lit = grid.flat().filter(c => c && c.bulb && c.lit).length;
+  if (g.ui.phase === 'play' && hud.lit > was) sfx('power', hud.lit);
   if (hud.lit === hud.bulbs && g.ui.phase === 'play' && !winT) winT = 1.8;
 }
 
@@ -195,7 +198,7 @@ function down(e) {
   const x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H;
   const c = grid[Math.floor((y - oy) / S)]?.[Math.floor((x - ox) / S)];
   if (!c || c.src) return;
-  c.r = (c.r + 1) % 4; c.spin = 1; hud.moves++;
+  c.r = (c.r + 1) % 4; c.spin = 1; hud.moves++; sfx('turn');
   flow();
 }
 build();

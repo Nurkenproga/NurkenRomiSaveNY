@@ -1,8 +1,8 @@
 <script setup>
 // День 5 · «По крышам» — прыгалка вверх. Рома сама отскакивает от крыш, палец ведёт её влево-вправо.
 // Крыша — обычный отскок, навес — пружина, балкон ломается после одного прыжка, люлька ездит. Чайка сбивает вниз (сверху — отскок).
-// Упала — минус сердечко и возврат на ближайшую крышу. Наверху — Галатская башня с письмом Нуркена.
-// Бесконечный режим: одна жизнь, очки — метры.
+// Упала — минус сердечко и возврат на ближайшую крышу. Лезем вдоль самой Галатской башни: у земли дверь, наверху купол и письмо Нуркена.
+// Бесконечный режим: одна жизнь, очки — метры, башня без конца.
 import { reactive, onMounted, onBeforeUnmount } from 'vue';
 import PixelStage from '../components/PixelStage.vue';
 import LevelShell from './shared/LevelShell.vue';
@@ -10,6 +10,7 @@ import { useLevels } from './shared/useLevels.js';
 import { bayer, makeCanvas, makeSnow, drawSnow, glow, mulberry } from '../pixel/util.js';
 import { drawHero } from '../pixel/walker.js';
 import { store } from '../store.js';
+import { sfx } from '../audio/sfx.js';
 
 const emit = defineEmits(['win', 'exit']);
 const W = 162, H = 288, G = 480, JUMP = 215, SPRING = 330, RUN = 150, FLOOR_Y = 262;
@@ -68,7 +69,7 @@ if (store.dev) window.__roof = { g, hud, steer: x => { tx = x; }, st: () => ({ m
 const sy = h => FLOOR_Y - (h - cam);
 function pop(x, h, col, n = 8) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28; bits.push({ x, h, vx: Math.cos(a) * 34, vh: Math.sin(a) * 34 + 20, t: .5, col }); } }
 function fell() {
-  falls++; hud.hearts--;
+  falls++; hud.hearts--; sfx('fall');
   if (hud.hearts <= 0) { done = true; say('Ой-ой!'); endT = setTimeout(() => (g.ui.endless ? g.over(hud.m) : g.fail()), 700); return; }
   // возвращаемся на самую нижнюю надёжную крышу на экране
   let p = plats.filter(q => !q.gone && q.kind !== 'crk' && q.h > cam + 12 && q.h < cam + 200).sort((a, b) => a.h - b.h)[0];
@@ -91,16 +92,16 @@ function update(dt) {
   if (me.vy < 0) for (const p of plats) {
     if (p.gone || y0 < p.h || me.y > p.h || Math.abs(me.x - p.x) > p.w / 2 + 5) continue;
     me.y = p.h; p.sq = .18;
-    if (p.kind === 'tower') { done = true; me.vy = 0; me.dir = 'down'; pop(me.x, p.h + 30, '#ffd25a', 26); say('Письмо у тебя ♥', 1600); const part = hud.all ? hud.stars / hud.all : 1; endT = setTimeout(() => g.clear(!falls && part >= .8 ? 3 : falls <= 1 && part >= .5 ? 2 : 1), 1500); return; }
-    me.vy = p.kind === 'awn' ? SPRING : JUMP;
+    if (p.kind === 'tower') { done = true; me.vy = 0; me.dir = 'down'; sfx('gold'); pop(me.x, p.h + 30, '#ffd25a', 26); say('Письмо у тебя ♥', 1600); const part = hud.all ? hud.stars / hud.all : 1; endT = setTimeout(() => g.clear(!falls && part >= .8 ? 3 : falls <= 1 && part >= .5 ? 2 : 1), 1500); return; }
+    me.vy = p.kind === 'awn' ? SPRING : JUMP; sfx(p.kind === 'awn' ? 'spring' : p.kind === 'crk' ? 'crack' : 'jump');
     if (p.kind === 'crk') { p.gone = true; p.back = 3; pop(p.x, p.h, '#8a7a9a', 10); } else pop(me.x, p.h, '#ffffff', 3);
     break;
   }
-  for (const s of stars) if (!s.got && Math.abs(s.x - me.x) < 13 && Math.abs(s.h - (me.y + 18)) < 22) { s.got = true; hud.stars++; pop(s.x, s.h, '#ffd25a'); }
+  for (const s of stars) if (!s.got && Math.abs(s.x - me.x) < 13 && Math.abs(s.h - (me.y + 18)) < 22) { s.got = true; hud.stars++; sfx('star', hud.stars % 6); pop(s.x, s.h, '#ffd25a'); }
   for (const u of gulls) {
     u.x += u.d * u.v * dt; if (u.x < 8) u.d = 1; if (u.x > W - 8) u.d = -1; u.hit = Math.max(0, u.hit - dt);
     if (u.hit || me.inv || Math.abs(u.x - me.x) > 12 || Math.abs(u.h - (me.y + 16)) > 20) continue;
-    u.hit = 1.2;
+    u.hit = 1.2; sfx('gull');
     if (me.vy < 0 && me.y > u.h - 8) { me.vy = JUMP; say('Прыг!', 600); } else { me.vy = Math.min(me.vy, -60); say('Чайка!', 700); }
     pop(u.x, u.h, '#ffffff');
   }
@@ -153,10 +154,26 @@ function plat(ctx, p) {
   for (let i = 0; i < w; i++) { if (i % 4 === 0) R4(ctx, '#7a2c33', x + i, y + 3, 1, 5); }
   R4(ctx, '#ffffff', x, y, w, 2); for (let i = 1; i < w - 2; i += 7) R4(ctx, '#dfe8ff', x + i, y + 2, 4, 1);
 }
+// Башня целиком: дверь у земли → каменный ствол во всю высоту → арки, купол и балкон
 function tower(ctx, top, t) {
-  const y = sy(top); if (y < -90 || y > H + 60) return;
-  R4(ctx, '#140e1c', 52, y + 6, 58, H); R4(ctx, '#7d6a86', 53, y + 6, 56, H); R4(ctx, '#5c4b6c', 95, y + 6, 14, H); R4(ctx, '#a08ca4', 53, y + 6, 4, H);
-  for (let k = 0; k < 14; k++) { const yy = y + 22 + k * 26; R4(ctx, '#4a3a5c', 53, yy + 16, 56, 1); for (const x of [64, 78, 92]) { R4(ctx, '#2a1d3a', x - 1, yy - 1, 8, 12); R4(ctx, (k + x) % 3 ? '#ffcf7a' : '#4a3a6a', x, yy, 6, 10); } }
+  const y = top < Infinity ? sy(top) : -99, g0 = sy(0), y0 = Math.max(-2, y + 6), y1 = Math.min(H, g0);
+  if (y0 < H) {
+    R4(ctx, '#140e1c', 52, y0, 58, y1 - y0); R4(ctx, '#584a72', 53, y0, 56, y1 - y0); R4(ctx, '#453960', 97, y0, 12, y1 - y0); R4(ctx, '#6d5e88', 53, y0, 4, y1 - y0);
+    // кладка и окна привязаны к высоте, а не к экрану
+    for (let h = Math.max(0, Math.floor((cam - 40) / 13) * 13); h < cam + 290 && h < top - 8; h += 13) {
+      const yy = Math.round(sy(h)), k = h / 13; R4(ctx, '#463a5e', 53, yy, 56, 1);
+      for (let x = 58 + (k % 2) * 8; x < 106; x += 16) R4(ctx, '#463a5e', x, yy - 12, 1, 12);
+      if (k % 4 === 2 && h > 40 && h < top - 30) for (const x of [63, 78, 93]) { const on = (k * 7 + x) % 5 < 3; R4(ctx, '#2a1f42', x - 1, yy - 13, 8, 15); R4(ctx, on ? '#c98f52' : '#33285a', x, yy - 11, 6, 12); R4(ctx, on ? '#c98f52' : '#33285a', x + 1, yy - 12, 4, 1); if (on) R4(ctx, '#e8b56a', x, yy - 11, 2, 6); }
+      if (k % 20 === 12 && h < top - 60) { R4(ctx, '#140e1c', 49, yy - 1, 64, 6); R4(ctx, '#7a6a94', 50, yy, 62, 4); R4(ctx, '#e6eeff', 50, yy, 62, 1); } // каменный пояс
+    }
+    // основание с дверью
+    if (g0 < H + 60) {
+      R4(ctx, '#140e1c', 45, g0 - 15, 72, 16); R4(ctx, '#6d5e88', 46, g0 - 14, 70, 14); R4(ctx, '#e6eeff', 46, g0 - 14, 70, 2);
+      R4(ctx, '#140e1c', 71, g0 - 31, 20, 31); R4(ctx, '#7a4630', 72, g0 - 27, 18, 27); R4(ctx, '#7a4630', 75, g0 - 30, 12, 3); R4(ctx, '#4a2a22', 80, g0 - 30, 2, 30); R4(ctx, '#ffd25a', 77, g0 - 13, 2, 2); R4(ctx, '#ffd25a', 83, g0 - 13, 2, 2);
+      for (const x of [65, 96]) { R4(ctx, '#ffd98a', x, g0 - 26, 2, 4); glow(ctx, x + 1, g0 - 24, 14, '#ffb35c', .45); }
+    }
+  }
+  if (y < -90 || y > H + 80) return;
   // верх: комната с арками, конус и флажок
   R4(ctx, '#140e1c', 58, y - 40, 46, 40); R4(ctx, '#6d5a78', 59, y - 39, 44, 39); for (const x of [63, 77, 91]) { R4(ctx, '#ffcf7a', x, y - 30, 8, 22); R4(ctx, '#ffe9b0', x, y - 30, 3, 22); }
   for (let k = 0; k < 34; k++) { const w = Math.round(k * .75); R4(ctx, '#140e1c', 80 - w, y - 74 + k, w * 2 + 3, 1); R4(ctx, k % 5 === 0 ? '#e6eeff' : '#4a4a86', 81 - w, y - 74 + k, w * 2 + 1, 1); }
@@ -178,10 +195,16 @@ function draw(ctx, t, dt) {
   if (!sky) makeBg();
   if (g.ui.phase === 'play') update(dt);
   ctx.drawImage(sky, 0, 0);
-  ctx.drawImage(far, 0, Math.round(178 + cam * .12));
-  const off = Math.round(cam * .45) % 144; for (let y = off - 144; y < H; y += 144) ctx.drawImage(near, 0, y);
+  const fy = Math.round(172 + cam * .035); ctx.drawImage(far, 0, fy); R4(ctx, '#1b1342', 0, fy + 90, W, H); // город остаётся далеко внизу
+  // ближние дома кончаются: сначала правая крыша, потом левая — дальше только небо и башня
+  const off = Math.round(cam * .45);
+  for (const [x, w, hgt] of [[0, 34, 430], [W - 40, 40, 350]]) {
+    const top = FLOOR_Y - hgt + off; if (top > H) continue;
+    ctx.save(); ctx.beginPath(); ctx.rect(x, Math.max(0, top), w, H); ctx.clip(); for (let y = off % 144 - 144; y < H; y += 144) ctx.drawImage(near, 0, y); ctx.restore();
+    R4(ctx, '#140e1c', x - 2, top - 3, w + 4, 4); R4(ctx, '#e6eeff', x - 2, top - 5, w + 4, 3); R4(ctx, '#160f36', x + 9, top - 16, 7, 12); R4(ctx, '#e6eeff', x + 8, top - 18, 9, 2);
+  }
   if (me) {
-    if (!g.ui.endless) tower(ctx, g.L().top, t);
+    tower(ctx, g.ui.endless ? Infinity : g.L().top, t);
     for (const p of plats) if (!p.gone) plat(ctx, p);
     for (const s of stars) { if (s.got) continue; const y = Math.round(sy(s.h) + Math.sin(t * 3 + s.x)); if (y < -10 || y > H + 10) continue; glow(ctx, s.x, y, 9, '#ffd25a', .3); STAR.forEach((r, j) => [...r].forEach((v, i) => { if (v === '1') R4(ctx, j < 3 ? '#ffe9a0' : '#ffc23a', s.x - 3 + i, y - 3 + j, 1, 1); })); }
     for (const u of gulls) gull(ctx, u, t);
@@ -189,6 +212,9 @@ function draw(ctx, t, dt) {
     for (const b of bits) R4(ctx, b.col, b.x, sy(b.h), 2, 2);
   }
   drawSnow(ctx, snow, dt, W, H, .7);
+  if (me && g.ui.phase === 'play' && !g.ui.endless) { // сколько осталось до верха
+    const k = Math.min(1, Math.max(0, me.y / g.L().top)); R4(ctx, 'rgba(8,6,28,.7)', 155, 30, 4, 202); R4(ctx, '#ffd25a', 156, 31 + 200 * (1 - k), 2, 200 * k); R4(ctx, '#ff5a8a', 154, 29 + 200 * (1 - k), 6, 3);
+  }
   if (g.ui.phase === 'play') { ctx.fillStyle = 'rgba(8,6,28,.72)'; ctx.fillRect(0, 0, W, 15); } // подложка под сердечки
 }
 
@@ -214,7 +240,7 @@ onBeforeUnmount(() => { window.removeEventListener('keydown', keys); window.remo
     <Transition name="fade"><div v-if="g.ui.phase === 'play' && hud.msg" class="msg"><PixText :t="hud.msg" /></div></Transition>
     <button class="x" @pointerdown.stop @click="emit('exit')"><PixIcon n="close" /></button>
     <LevelShell :g="g" title="По крышам" date="24 декабря" three="ни разу не упасть и собрать 8 звёздочек из 10"
-      endless-text="Одна жизнь и бесконечные крыши. Как высоко ты допрыгаешь?"
+      endless-text="Одна жизнь, а башня — без конца! Как высоко ты допрыгаешь?"
       :clear-text="`Ты на башне! Звёздочек: ${hud.stars} из ${hud.all}`"
       fail-text="Крыши скользкие… Прыгнем ещё раз?"
       done-text="Письмо поймано, весь Стамбул под ногами. Дверка 24 декабря пройдена."
