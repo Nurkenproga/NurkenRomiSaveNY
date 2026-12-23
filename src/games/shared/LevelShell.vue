@@ -2,6 +2,7 @@
 // Карточки уровней поверх игры: интро, победа, неудача, финал, меню переигровки. Логика — useLevels.js.
 import { ref } from 'vue';
 import StarsRow from '../../components/StarsRow.vue';
+import TeaCard from './TeaCard.vue';
 import StoryCard from '../../components/StoryCard.vue';
 import { COMICS } from '../../data/comics.js';
 const props = defineProps({
@@ -36,15 +37,18 @@ const emit = defineEmits(['win']);
       <template v-else-if="g.ui.phase === 'clear'">
         <div class="h">Ура! <PixIcon n="spark" /></div>
         <div class="stars"><StarsRow :n="g.ui.stars" /></div>
-        <p><PixText :t="clearText || 'Отлично!'" /></p>
+        <p v-if="g.ui.helped">Вдвоём получилось! За тремя звёздами можно вернуться потом.</p>
+        <p v-else><PixText :t="clearText || 'Отлично!'" /></p>
         <button class="btn gold" @click="g.next()">{{ g.more() ? 'Дальше' : g.ui.single ? 'К уровням' : g.ui.level < g.last ? 'Дальше' : g.replay ? 'Финиш' : 'Забрать подарок' }} <PixIcon n="right" /></button>
         <button v-if="g.ui.stars < 3" class="btn link" @click="g.ui.phase = 'intro'"><PixIcon n="retry" /> переиграть на 3 звезды</button>
         <button v-if="g.more()" class="btn link" @click="g.toMenu()"><PixIcon n="left" /> к уровням</button>
       </template>
+      <TeaCard v-else-if="g.ui.phase === 'fail' && g.ui.tea" @together="g.together()" @again="g.start()" />
       <template v-else-if="g.ui.phase === 'fail'">
         <div class="h">Почти!</div>
         <p><PixText :t="failText || 'Попробуем ещё?'" /></p>
         <button class="btn gold" @click="g.start()">Ещё раз <PixIcon n="retry" /></button>
+        <button v-if="g.canHelp()" class="btn link" @click="g.together()">пройти вместе с Нуркеном <PixIcon n="heart" /></button>
         <button v-if="g.replay" class="btn link" @click="g.toMenu()"><PixIcon n="left" /> к уровням</button>
       </template>
       <template v-else-if="g.ui.phase === 'done'">

@@ -1,6 +1,6 @@
 <script setup>
 // Главный экран: комната, ёлка, окно с Алматы. Счётчик до встречи и кнопка календаря.
-import { ref, computed, onBeforeUnmount } from 'vue';
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
 import PixelStage from '../components/PixelStage.vue';
 import { createRoom, ROOM_W, ROOM_H } from '../scenes/room.js';
 import { store } from '../store.js';
@@ -14,18 +14,22 @@ import StarsRow from '../components/StarsRow.vue';
 import { MILESTONES, totalStars, couponOpen } from '../data/rewards.js';
 import { GAMES } from '../games/index.js';
 import { findEgg } from '../data/eggs.js';
+import { MORNINGS, MUMBLES, QUIET, hello } from '../data/mornings.js';
 
 const emit = defineEmits(['intro', 'calendar']);
 const room = createRoom();
 const blink = { nurken: 0, roma: 0 }, nextBlink = { nurken: 2, roma: 3 };
 
+const clock = { h: 0, m: 0 }; // время телефона
 function draw(ctx, t, dt) {
   for (const k in blink) {
     nextBlink[k] -= dt;
     if (nextBlink[k] <= 0) { blink[k] = 0.13; nextBlink[k] = 2 + Math.random() * 3.5; }
     if (blink[k] > 0) blink[k] -= dt;
   }
+  const d = new Date(nowMs()); clock.h = d.getHours(); clock.m = d.getMinutes();
   room.draw(ctx, {
+    clock,
     done: store.done, final: store.final, outfit: store.outfit, romaHere: store.romaHere,
     blink: { nurken: blink.nurken > 0, roma: blink.roma > 0 },
     bob: Math.floor(t * 1.3) % 2 === 1
@@ -53,15 +57,75 @@ const toast = ref('');
 let toastT = 0;
 function say(s, ms = 2400) { toast.value = s; clearTimeout(toastT); toastT = setTimeout(() => toast.value = '', ms); }
 onBeforeUnmount(() => clearTimeout(toastT));
+// --- Нуркен говорит облачком ---
+const bub = ref(null);
+let bubT = 0;
+function speak(text, ms = 1600 + text.length * 70) {
+  if (!mode) room.hold(ms / 1000);
+  bub.value = { text, x: room.nurX / ROOM_W * 100, low: room.posed && mode !== 'wish' };
+  clearTimeout(bubT); bubT = setTimeout(() => bub.value = null, ms);
+}
+// --- тихие пасхалки по времени: 11:11, сон ночью (2:00–6:00), «ничего не делать» ---
+let mode = '', idle = 0, wished = false, sat = 0, leave = 0, wake = null, asked = false, dreams = [];
+const later = []; const wait = (ms, f) => later.push(setTimeout(f, ms));
+function setMode(m) { mode = m; room.setMode(m); }
+const busy = () => wardrobe.value || rewards.value || sound.value || devOpen.value || document.hidden;
+// пока Рома в комнате, просим телефон не гасить экран (не дольше 3 минут без касаний); не дали — Нуркен приходит раньше
+async function keepAwake() {
+  if (wake || asked || !navigator.wakeLock) return; asked = true;
+  try { const w = await navigator.wakeLock.request('screen'); if (gone) return w.release(); wake = w; w.addEventListener('release', () => { if (wake === w) wake = null; }); } catch {} finally { asked = false; }
+}
+function letSleep() { wake?.release().catch(() => {}); wake = null; }
+function second() {
+  if (busy()) { idle = 0; return; }
+  const { h, m } = clock, night = h >= 2 && h < 6;
+  if (h === 11 && m === 11 && !wished) {
+    wished = true; if (mode) setMode(''); setMode('wish');
+    say('11:11. Тсс… Нуркен загадывает желание', 5000);
+    wait(6500, () => { room.love(room.nurX, 168, 3); sfx('star', 6); say(findEgg('eleven') ? 'Пасхалка! Загадал. Не скажу что. Ладно, скажу: тебя рядом ♥' : 'Загадал то же самое ♥', 4500); });
+    wait(12000, () => { if (mode === 'wish') setMode(''); });
+    return;
+  }
+  if (mode === 'wish') return;
+  if (night) { if (mode !== 'sleep') setMode('sleep'); return; }
+  if (mode === 'sleep') setMode('');
+  idle++;
+  if (idle > 180) letSleep();
+  if (!mode && idle >= (wake ? 60 : 25)) { setMode('sit'); sat = 0; }
+  if (mode === 'sit') {
+    if (room.posed && ++sat === 1) speak(QUIET[0], 4000);
+    if (sat === 7) speak(QUIET[1], 5000);
+    if (sat === 14 && findEgg('quiet')) say('Пасхалка! Помолчали вдвоём ♥', 4000);
+    if (leave && --leave === 0) setMode('');
+  }
+}
+function touched() { idle = 0; keepAwake(); if (mode === 'sit') { if (!room.posed) setMode(''); else if (!leave) leave = 8; } else leave = 0; }
+let gone = false, secT = 0;
+if (store.dev) window.__room = { room, idle: n => { idle = n; }, wake: () => !!wake };
+onMounted(() => {
+  secT = setInterval(second, 1000); window.addEventListener('pointerdown', touched); keepAwake();
+  // первая встреча за день — фраза дня
+  wait(1300, () => {
+    const d = new Date(nowMs()), key = [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-');
+    if (store.hello === key || !MORNINGS[key] || mode || (d.getHours() >= 2 && d.getHours() < 6)) return;
+    store.hello = key; sfx('msg'); speak(`${hello(d.getHours())}, Ром${d.getHours() < 5 ? '?' : '!'} ${MORNINGS[key]}`, 9000);
+  });
+});
+onBeforeUnmount(() => { gone = true; clearInterval(secT); clearTimeout(bubT); later.forEach(clearTimeout); window.removeEventListener('pointerdown', touched); letSleep(); });
 // --- пасхалки комнаты: тапы по сцене (src/data/eggs.js) ---
-const POKES = ['Нуркен: Ой!', 'Нуркен: Щекотно!', 'Нуркен: Ну Ром…', 'Нуркен: Я вообще-то занят. Скучаю по тебе', 'Нуркен: Ещё раз — и обниму', 'Нуркен: Всё, иду обнимать!'];
+const POKES = ['Ой!', 'Щекотно!', 'Ну Ром…', 'Я вообще-то занят. Скучаю по тебе', 'Ещё раз — и обниму', 'Всё, иду обнимать!'];
 let pets = 0, pokes = 0;
 function tapRoom(e) {
   const r = e.currentTarget.getBoundingClientRect();
   const hit = room.tap((e.clientX - r.left) / r.width * ROOM_W, (e.clientY - r.top) / r.height * ROOM_H);
-  if (hit) sfx({ cat: 'meow', nurken: 'pop', roma: 'star', moon: 'whoosh' }[hit] || 'click');
+  if (hit) sfx({ cat: 'meow', nurken: 'pop', roma: 'star', moon: 'whoosh', sleep: 'tick', sit: 'pop' }[hit] || 'click');
   if (hit === 'cat') { pets++; pets >= 5 && findEgg('purr') ? say('Пасхалка! Мурчалка: котик теперь твой ♥', 3000) : say(pets % 2 ? 'Мур…' : 'Мррр-мяу!', 1200); }
-  if (hit === 'nurken') { pokes++; pokes >= 7 && findEgg('poke') ? say('Пасхалка! Нуркен сдаётся: его бомбер — в «нарядах»', 3400) : say(POKES[(pokes - 1) % POKES.length], 1600); }
+  if (hit === 'nurken') { pokes++; pokes >= 7 && findEgg('poke') ? say('Пасхалка! Нуркен сдаётся: его бомбер — в «нарядах»', 3400) : speak(POKES[(pokes - 1) % POKES.length], 1900); }
+  if (hit === 'sit') speak('Сиди-сиди. Я никуда не тороплюсь.', 3000);
+  if (hit === 'sleep') { // каждый раз новое, пока не кончатся
+    if (!dreams.length) dreams = [...MUMBLES].sort(() => Math.random() - .5);
+    speak(dreams.pop(), 3600); if (findEgg('sleepy')) say('Пасхалка! Он говорит во сне', 3000);
+  }
   if (hit === 'roma') say('Это ты. Красивая ♥', 1600);
   if (hit === 'moon') findEgg('wish') ? say('Пасхалка! Звезда упала — загадай желание ✦', 3200) : say('Загадай ещё одно ✦', 1600);
   if (hit === 'lamp-off') findEgg('lamp') ? say('Пасхалка! Видишь сердце на небе?', 3200) : say('Наше созвездие ♥', 1600);
@@ -85,6 +149,7 @@ const fresh = computed(() => MILESTONES.some(m => stars.value >= m.stars && !sto
       <div class="counter" v-else>Ты дома <PixIcon n="heart" /></div>
       <div class="ornaments">ёлка: {{ store.done.size }}/22</div>
     </div>
+    <Transition name="fade"><div v-if="bub" class="bub" :class="{ low: bub.low }" :style="{ '--tail': bub.x + '%' }"><span><PixText :t="bub.text" /></span><i></i></div></Transition>
     <div class="hud-bottom">
       <button class="btn gold" @click="emit('calendar')"><PixIcon n="spark" /> Календарь</button>
     </div>
@@ -136,6 +201,11 @@ const fresh = computed(() => MILESTONES.some(m => stars.value >= m.stars && !sto
 .side.off .ic { color: #6a5f90; }
 .side.on { border-color: #ff8ab8; color: #ffc2da; }
 .hud-bottom { position: absolute; bottom: 3%; left: 0; right: 0; display: flex; justify-content: center; }
+/* облачко Нуркена: хвостик — над его головой (--tail — где он стоит) */
+.bub { pointer-events: none; position: absolute; bottom: 42%; left: 0; right: 0; padding: 0 5%; font-size: clamp(7px, 2.2vmin, 11px); line-height: 1.7; color: #2a1a3a; z-index: 2; }
+.bub.low { bottom: 36%; }
+.bub span { display: block; width: fit-content; max-width: 82%; min-width: 34%; text-align: left; background: #fff6ea; padding: .8em 1em; border: 2px solid #1a0f2a; box-shadow: 0 0 0 2px #f2c46b; }
+.bub i { position: absolute; left: calc(var(--tail) - 4px); top: calc(100% + 2px); width: 8px; height: 6px; background: #fff6ea; border: 2px solid #1a0f2a; border-top: 0; margin-top: -2px; }
 .toast { pointer-events: none; position: absolute; bottom: 13%; left: 8%; right: 8%; text-align: center; font-size: clamp(7px, 2.2vmin, 11px); background: rgba(8,8,26,.9); padding: 1em; border: 2px solid #cfe0ff; line-height: 1.6; }
 .dev {
   position: absolute; left: 3%; right: 3%; bottom: 12%; background: rgba(0, 0, 0, .78); border: 2px dashed #5cff9b;

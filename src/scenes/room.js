@@ -3,6 +3,8 @@ import { makeCanvas, px, ditherV, bayer, glow, makeSnow, drawSnow, mulberry } fr
 import { createAlmaty } from './almaty.js';
 import { createTree } from './tree.js';
 import { createWalker } from '../pixel/walker.js';
+import { drawSit, drawPlaid, drawMug, drawFront } from '../pixel/cozy.js';
+import { DIG } from '../games/shared/kit.js';
 import { DAYS, roomUpgrades } from '../data/days.js';
 
 export const ROOM_W = 162, ROOM_H = 288;
@@ -129,6 +131,13 @@ export function createRoom() {
   const hearts = [], hop = { nurken: 0, roma: 0 };
   const love = (x, y, n = 3) => { for (let i = 0; i < n; i++) hearts.push({ x: x + (i - (n - 1) / 2) * 7, y: y - (i % 2) * 4, t: 1.2 }); };
   const HSTARS = [[46, 60], [38, 52], [33, 44], [35, 37], [41, 36], [46, 41], [51, 36], [57, 37], [59, 44], [54, 52]];
+  // режимы Нуркена: 'sleep' — спит у ёлки, 'sit' — подошёл и сел рядом, 'wish' — загадывает желание в 11:11
+  let mode = '', posed = false, modeT = 0;
+  function setMode(m) {
+    if (m === mode) return; mode = m; posed = false; modeT = 0;
+    if (m === 'sleep') { walkN.st.x = last.withRoma ? 32 : 44; }
+    if (!m) { walkN.st.wait = 1.5; walkN.st.walking = false; }
+  }
   // тап по сцене: что задели — 'lamp-off' | 'lamp-on' | 'moon' | 'cat' | 'nurken' | 'roma' | null
   function tap(x, y) {
     if (x < 24 && y > 128 && y < 170) { lampOff = !lampOff; return lampOff ? 'lamp-off' : 'lamp-on'; }
@@ -138,6 +147,7 @@ export function createRoom() {
       if (who === 'roma' && !last.withRoma) continue;
       const s = w.st;
       if (Math.abs(x - s.x) < 16 && y < s.y && y > s.y - 82) {
+        if (who === 'nurken' && mode && mode !== 'wish') { if (mode === 'sit') love(s.x, s.y - 74, 1); return mode; }
         hop[who] = 0.3; s.walking = false; s.wait = 2.5; s.dir = 'down';
         love(s.x, s.y - 86, who === 'roma' ? 3 : 1); return who;
       }
@@ -146,8 +156,12 @@ export function createRoom() {
   }
 
   return {
-    tap,
-    draw(ctx, { done, final, outfit, blink, bob, romaHere }, t, dt) {
+    tap, setMode, love,
+    get posed() { return posed; },
+    get nurX() { return walkN.st.x; },
+    hold(sec) { const s = walkN.st; s.walking = false; s.wait = sec; s.dir = 'down'; }, // постоять лицом к нам, пока говорит
+    draw(ctx, { done, final, outfit, blink, bob, romaHere, clock }, t, dt) {
+      const frozen = clock.h === 11 && clock.m === 11, wt = frozen ? 0 : t, wdt = frozen ? 0 : dt; // 11:11 — за окном всё замирает
       const up = roomUpgrades(done, final);
       const withRoma = up.roma || romaHere; last.withRoma = withRoma;
       ctx.drawImage(bg, 0, 0);
@@ -155,7 +169,7 @@ export function createRoom() {
       // --- окно: Алматы + снег + салют ---
       ctx.save();
       ctx.beginPath(); ctx.rect(WIN.x, WIN.y, WIN.w, WIN.h); ctx.clip();
-      view.draw(ctx, t, WIN.x, WIN.y);
+      view.draw(ctx, wt, WIN.x, WIN.y);
       if (up.fireworks) {
         if (Math.random() < dt * 1.2) fireworks.push({ x: WIN.x + 15 + Math.random() * (WIN.w - 30), y: WIN.y + 15 + Math.random() * 40, life: 0, col: ['#ff5a7a', '#ffd25a', '#7ad8ff', '#b88aff'][Math.floor(Math.random() * 4)] });
         for (const f of fireworks) {
@@ -174,7 +188,7 @@ export function createRoom() {
         if (comet > 1) comet = 0;
       }
       ctx.translate(WIN.x, WIN.y);
-      drawSnow(ctx, snow, dt, WIN.w, WIN.h);
+      drawSnow(ctx, snow, wdt, WIN.w, WIN.h);
       ctx.restore();
       // иней по углам и блики на стекле
       for (let i = 0; i < 18; i++) for (let j = 0; j < 18 - i; j++) {
@@ -197,6 +211,13 @@ export function createRoom() {
         }
       }
       ctx.drawImage(cur, 0, 0);
+
+      // часы на стене: время телефона
+      px(ctx, '#0a0714', 22, 154, 25, 11); px(ctx, '#4a3a6a', 22, 154, 25, 1); px(ctx, '#1a1230', 23, 155, 23, 9);
+      const ck = frozen ? '#ff9ac0' : '#ffb35c', hh = String(clock.h).padStart(2, '0') + String(clock.m).padStart(2, '0');
+      [...hh].forEach((ch, k) => [...DIG[+ch]].forEach((v, i) => { if (v === '1') px(ctx, ck, 25 + k * 4 + (k > 1 ? 3 : 0) + i % 3, 157 + Math.floor(i / 3)); }));
+      if (frozen || t % 1 < .5) { px(ctx, ck, 34, 158); px(ctx, ck, 34, 160); }
+      glow(ctx, 34.5, 159, frozen ? 26 : 14, ck, frozen ? .5 : .22);
 
       // свечи на подоконнике
       if (up.candles) {
@@ -242,16 +263,29 @@ export function createRoom() {
 
       // герои
       // в финале Нуркен ходит ближе к окну, Рома — рядом справа
-      walkN.update(dt);
+      if (mode) {
+        const s = walkN.st, goal = withRoma ? 32 : 44; modeT += dt;
+        if (Math.abs(s.x - goal) > 1) { posed = false; s.tx = goal; s.walking = true; s.wait = 1; walkN.update(dt); }
+        else { s.walking = false; s.dir = 'down'; posed = !withRoma || !walkR.st.walking || Math.abs(walkR.st.x - s.x - 34) < 3; }
+      } else walkN.update(dt);
       if (withRoma && walkN.st.tx > 46) walkN.st.tx = 46;
       const heroes = [walkN];
       if (withRoma) { walkR.update(dt, walkN); heroes.push(walkR); }
       ctx.save(); ctx.globalAlpha = 0.35; ctx.fillStyle = '#05030c';
       for (const w of heroes) { ctx.beginPath(); ctx.ellipse(w.st.x, w.st.y - 1, 15, 3, 0, 0, 6.29); ctx.fill(); }
       ctx.restore();
-      heroes.sort((p, q) => p.st.y - q.st.y).forEach(w => {
+      if (posed && mode !== 'wish') { // под одним пледом
+        const xs = heroes.map(w => Math.round(w.st.x)), y = FEET + 2, breath = Math.sin(t * 1.6) > .2 ? 0 : 1;
+        heroes.forEach(w => drawSit(ctx, w.st.who, w.st.x, y, { closed: mode === 'sleep' || t % 4.3 < .14, dy: w.st.who === 'nurken' ? breath : 1 - breath }));
+        drawPlaid(ctx, xs, y);
+        if (mode === 'sit') xs.forEach((x, i) => drawMug(ctx, x - 7, y - 15, t + i, i ? '#ffd0e0' : '#e6eeff', 2));
+        else for (let k = 0; k < 3; k++) { // z-z-z
+          const p = (t * .35 + k / 3) % 1, s = 1 + Math.floor(p * 2.99), zx = Math.round(xs[0] + 16 + p * 14 + Math.sin(p * 7) * 2), zy = Math.round(y - 70 - p * 30);
+          ctx.globalAlpha = Math.min(1, p * 5, (1 - p) * 3); for (let i = 0; i < 4; i++) { px(ctx, '#cfe0ff', zx + i * s, zy, s, s); px(ctx, '#cfe0ff', zx + i * s, zy + 3 * s, s, s); } px(ctx, '#cfe0ff', zx + 2 * s, zy + s, s, s); px(ctx, '#cfe0ff', zx + s, zy + 2 * s, s, s); ctx.globalAlpha = 1;
+        }
+      } else heroes.sort((p, q) => p.st.y - q.st.y).forEach(w => {
         const who = w.st.who, y0 = w.st.y; hop[who] = Math.max(0, hop[who] - dt);
-        w.st.y = y0 - Math.sin(hop[who] / 0.3 * Math.PI) * 5; w.draw(ctx); w.st.y = y0;
+        w.st.y = y0 - Math.sin(hop[who] / 0.3 * Math.PI) * 5; if (who === 'nurken' && mode === 'wish' && posed) drawFront(ctx, who, w.st.x, w.st.y, 2, modeT < 6 || t % 4 < .14); else w.draw(ctx); w.st.y = y0;
       });
       for (const h of hearts) {
         h.t -= dt; h.y -= dt * 12; ctx.globalAlpha = Math.max(0, Math.min(1, h.t * 2));
@@ -269,6 +303,7 @@ export function createRoom() {
         HSTARS.forEach((p, i) => { const q = HSTARS[(i + 1) % HSTARS.length], n = Math.max(Math.abs(q[0] - p[0]), Math.abs(q[1] - p[1])); for (let k = 0; k < n; k += 2) ctx.fillRect(Math.round(p[0] + (q[0] - p[0]) * k / n), Math.round(p[1] + (q[1] - p[1]) * k / n), 1, 1); });
         HSTARS.forEach(([x, y], i) => { glow(ctx, x + 0.5, y + 0.5, 6, '#ff9ac0', 0.5 + 0.3 * Math.sin(t * 3 + i)); px(ctx, '#ffffff', x, y - 1, 1, 3); px(ctx, '#ffffff', x - 1, y, 3, 1); });
       }
+      if (mode === 'sleep' && !lampOff) { ctx.save(); ctx.fillStyle = 'rgba(4,3,18,.32)'; ctx.beginPath(); ctx.rect(0, 0, ROOM_W, ROOM_H); ctx.rect(WIN.x, WIN.y, WIN.w, WIN.h); ctx.fill('evenodd'); ctx.restore(); }
       glow(ctx, 110, 180, 75, '#ffcf8a', up.garland ? 0.14 : 0.04);
       const v = ctx.createRadialGradient(ROOM_W / 2, ROOM_H * 0.48, ROOM_H * 0.25, ROOM_W / 2, ROOM_H * 0.5, ROOM_H * 0.75);
       v.addColorStop(0, 'rgba(5,4,15,0)'); v.addColorStop(1, 'rgba(5,4,15,0.55)');

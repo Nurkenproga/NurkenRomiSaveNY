@@ -10,6 +10,8 @@ import { bayer, makeCanvas, makeSnow, drawSnow, glow, mulberry } from '../pixel/
 import { drawHero } from '../pixel/walker.js';
 import { store } from '../store.js';
 import { sfx } from '../audio/sfx.js';
+import { findEgg } from '../data/eggs.js';
+import { digits } from './shared/kit.js';
 
 const emit = defineEmits(['win', 'exit']);
 const W = 162, H = 288, SLOTS = [29, 81, 133], BAR = 122, WALK = 204, RUN = 190, MAKE = { tea: 2.2, coffee: 2.2, croi: 2.6 };
@@ -28,7 +30,7 @@ const cfg = () => {
 };
 
 const hud = reactive({ hearts: 3, served: 0, coins: 0, tray: [], msg: '' });
-let guests = [], come = 0, inT = 0, lastKind = '', queue = [], stock = {}, roma = { x: 81, dir: 'down', walk: false }, errors = 0, fx = [], done = false, msgT = 0, endT = 0;
+let guests = [], come = 0, inT = 0, lastKind = '', queue = [], stock = {}, roma = { x: 81, dir: 'down', walk: false }, errors = 0, fx = [], done = false, spent = 0, chz = { sold: false, ask: false, sulk: 0 }, msgT = 0, endT = 0;
 
 function say(m, ms = 1300) { hud.msg = m; clearTimeout(msgT); msgT = setTimeout(() => hud.msg = '', ms); }
 const stX = i => { const n = cfg().menu.length; return Math.round(W / n * (i + .5)); };
@@ -36,17 +38,18 @@ function reset() {
   clearTimeout(endT);
   Object.assign(hud, { hearts: 3, served: 0, coins: 0, tray: [], msg: '' });
   guests = [null, null, null]; come = 0; inT = .6; queue = []; errors = 0; fx = []; done = false; lastKind = '';
+  spent = 0; chz = { sold: false, ask: false, sulk: 0 };
   stock = { tea: 0, coffee: 0, croi: 0 }; roma = { x: 81, dir: 'down', walk: false };
 }
 const g = useLevels(7, LEVELS, { reset });
-if (store.dev) window.__bakery = { g, hud, station, guest, st: () => ({ guests, queue, stock, errors, menu: cfg().menu, done }) };
+if (store.dev) window.__bakery = { g, hud, station, guest, cheese, chz: () => ({ ...chz, on: chzOn(), spent }), st: () => ({ guests, queue, stock, errors, menu: cfg().menu, done }) };
 
 const KINDS = ['cat0', 'cat1', 'cat2', 'dog', 'gull', 'snow'];
 function arrive() {
   const L = cfg(), free = [0, 1, 2].filter(i => !guests[i]);
   if (!free.length || come >= L.n) return false;
   come++; sfx('ding');
-  const nur = L.nurken && come % 6 === 4;
+  const nur = L.nurken && come % 6 === 4 && !guests.some(c => c?.kind === 'nurken');
   let kind = nur ? 'nurken' : KINDS[Math.floor(Math.random() * KINDS.length)];
   if (kind === lastKind) kind = KINDS[(KINDS.indexOf(kind) + 1) % KINDS.length];
   lastKind = kind;
@@ -55,6 +58,18 @@ function arrive() {
   const max = L.wait + (order.length - 1) * 2.5;
   guests[free[Math.floor(Math.random() * free.length)]] = { kind, order, max, left: max, in: 0, mad: 0 };
   return true;
+}
+// --- пасхалка «Оверпрайс»: чизкейк на прилавке за безумные деньги. Купит — придёт Нуркен и надуется (спиной), пока с ним не поделятся ---
+const PRICE = 40, chzOn = () => cfg().nurken && !chz.sold && hud.served >= 5;
+function cheese() {
+  const purse = hud.coins - spent;
+  if (!chz.ask) { chz.ask = true; sfx('ding'); return say(`Чизкейк. ${PRICE} монет?! Чай стоит 2…`, 2400); }
+  if (purse < PRICE) { sfx('wrong'); return say(`Есть ${purse} из ${PRICE} монет. Ну и оверпрайс`, 2200); }
+  spent += PRICE; chz.sold = true; chz.sulk = 2.6; sfx('coin'); findEgg('cheese') ? say('Пасхалка! Чизкейк твой. А Нуркен видел?', 2500) : say('Чизкейк твой. А Нуркен видел?', 2300);
+}
+function sulk() { // место у прилавка есть и второго Нуркена нет — заходит
+  const i = [0, 1, 2].find(k => !guests[k]); if (i === undefined || guests.some(c => c?.kind === 'nurken')) return;
+  chz.sulk = 0; guests[i] = { kind: 'nurken', sulk: true, order: ['chees'], max: 16, left: 16, in: 0, mad: 0 }; sfx('wrong'); say('Нуркен: Чизкейк? Без меня?!', 2600);
 }
 // --- тапы ставятся в очередь: Рома бежит и делает по порядку ---
 function station(i) { if (g.ui.phase === 'play' && !done && queue.length < 6 && cfg().menu[i]) queue.push({ do: 'take', i }); }
@@ -66,7 +81,10 @@ function act(q) {
     if (hud.tray.length >= 3) return say('Поднос полный! Тапни на Рому, чтобы очистить');
     hud.tray.push(id); if (id in stock) { stock[id] = MAKE[id]; sfx(id === 'croi' ? 'pop' : 'pour'); } else sfx('pop'); return;
   }
-  const c = guests[q.i]; if (!c || c !== q.who || !hud.tray.length) { if (c && c === q.who) say('Поднос пустой', 800); return; }
+  if (q.who.sulk && guests[q.i] === q.who) { // поделилась кусочком
+    q.who.sulk = false; q.who.happy = 2.2; for (const o of guests) if (o) o.left = o.max; sfx('gold'); float(SLOTS[q.i], 96, 'heart'); return say('Нуркен: Ладно. Вкусно. Но оверпрайс ♥', 2600);
+  }
+  const c = guests[q.i]; if (!c || c !== q.who || c.happy || !hud.tray.length) { if (c && c === q.who) say('Поднос пустой', 800); return; }
   const need = [...c.order], any = need[0] === 'any';
   let ok = any;
   if (!any) { ok = need.length === hud.tray.length; for (const t of hud.tray) { const k = need.indexOf(t); if (k < 0) ok = false; else need.splice(k, 1); } }
@@ -80,10 +98,14 @@ function update(dt) {
   for (const f of fx) { f.t -= dt; f.y -= dt * 16; } fx = fx.filter(f => f.t > 0);
   if (done) return;
   for (const k in stock) stock[k] = Math.max(0, stock[k] - dt);
+  if (chz.sulk && (chz.sulk = Math.max(.01, chz.sulk - dt)) <= .01) sulk();
   if ((inT -= dt) <= 0) inT = arrive() ? cfg().every : .5;
   guests.forEach((c, i) => {
     if (!c) return;
-    c.in = Math.min(1, c.in + dt * 3); c.left -= dt; c.mad = Math.max(0, c.mad - dt);
+    c.in = Math.min(1, c.in + dt * 3);
+    if (c.happy) { if ((c.happy -= dt) <= 0) guests[i] = null; return; }
+    if (c.sulk && c.left - dt <= 0) { guests[i] = null; return say('Нуркен ушёл дуться. Ненадолго', 2200); }
+    c.left -= dt; c.mad = Math.max(0, c.mad - dt);
     if (c.left <= 0) { guests[i] = null; hud.hearts--; sfx('fall'); float(SLOTS[i], 96, 'no'); say(c.kind === 'nurken' ? 'Нуркен: Я зайду попозже!' : 'Гость не дождался…'); }
   });
   if (hud.hearts <= 0) { done = true; endT = setTimeout(() => (g.ui.endless ? g.over(hud.coins) : g.fail()), 900); return; }
@@ -99,7 +121,7 @@ function update(dt) {
       if (!(id && stock[id] > 0 && hud.tray.length < 3)) { queue.shift(); act(q); } // чашка ещё наливается — ждём
     }
   }
-  if (come >= cfg().n && guests.every(c => !c)) { done = true; const lost = 3 - hud.hearts; endT = setTimeout(() => g.clear(!lost && !errors ? 3 : lost <= 1 ? 2 : 1), 1000); }
+  if (come >= cfg().n && guests.every(c => !c) && !chz.sulk) { done = true; const lost = 3 - hud.hearts; endT = setTimeout(() => g.clear(!lost && !errors ? 3 : lost <= 1 ? 2 : 1), 1000); }
 }
 
 // ---- рисование ----
@@ -109,6 +131,7 @@ const ITEM = {
   simit: [['..ooo..', '.oyooo.', 'oy...oo', 'oo...yo', 'oo...oo', '.oyoyo.', '..ooo..'], { o: '#c8752e', y: '#ffe3a0' }],
   croi: [['..ooo..', '.oyoyo.', 'oyoooyo', 'ooy.yoo', 'oo...oo', 'o.....o', '.......'], { o: '#c8752e', y: '#ffd98a' }],
   cake: [['...r...', '..ppp..', '.pwppp.', 'ppppwpp', '.bcbcb.', '.bcbcb.', '..bbb..'], { r: '#e0384f', p: '#ffa0c8', w: '#ffffff', b: '#a8643a', c: '#e0a060' }],
+  chees: [['.......', 'bbb....', 'bbbbb..', 'cccbbbb', 'ccccccc', 'ccccccc', 'ddddddd'], { b: '#7a3a1c', c: '#ffe6a8', d: '#d99a5a' }],
   any: [['.......', '.pp.pp.', 'ppppppp', 'ppppppp', '.ppppp.', '..ppp..', '...p...'], { p: '#ff5a8a' }]
 };
 const NAMES = { tea: 'чай', coffee: 'кофе', simit: 'симит', croi: 'круассан', cake: 'кекс' };
@@ -204,15 +227,21 @@ function draw(ctx, t, dt) {
     const x = SLOTS[i] + (c.mad > 0 ? Math.round(Math.sin(t * 50)) * 2 : 0), rise = Math.round((1 - c.in) * 26), k = c.left / c.max;
     // за стойкой: всё ниже столешницы прячем
     ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, BAR); ctx.clip();
-    if (c.kind === 'nurken') drawHero(ctx, 'nurken', 'down', 1, x, BAR + 13 + rise); else face(ctx, c.kind, x, BAR - 26 + rise + (Math.sin(t * 3 + i) > .6 ? 1 : 0));
+    if (c.kind === 'nurken') drawHero(ctx, 'nurken', c.sulk ? 'up' : 'down', 1, x, BAR + 13 + rise); else face(ctx, c.kind, x, BAR - 26 + rise + (Math.sin(t * 3 + i) > .6 ? 1 : 0));
     ctx.restore();
-    if (c.in < 1) return;
+    if (c.sulk && t % 1.2 < .7) for (const [px0, py0] of [[15, 92], [19, 87]]) { box(ctx, '#1a1024', x + px0 - 1, py0 - 1, 6, 5); box(ctx, '#e6eeff', x + px0, py0, 4, 3); } // пыхтит
+    if (c.in < 1 || c.happy) return;
     // облачко заказа и терпение
     const n = c.order.length, w = n * 14 + (n - 1) * 2 + 6, bx = Math.max(1, Math.min(W - w - 1, SLOTS[i] - Math.floor(w / 2))), by = c.kind === 'nurken' ? 62 : 68;
     box(ctx, '#1a1024', bx - 1, by - 1, w + 2, 26); box(ctx, '#fff6ea', bx, by, w, 24); box(ctx, '#fff6ea', SLOTS[i] - 1, by + 24, 3, 2);
     c.order.forEach((id, j) => item(ctx, id, bx + 3 + j * 16, by + 2, 2));
     box(ctx, '#d8c8c0', bx + 2, by + 20, w - 4, 2); box(ctx, k > .5 ? '#4fbf6a' : k > .25 ? '#f2a83a' : '#e0384f', bx + 2, by + 20, Math.max(1, Math.round((w - 4) * k)), 2);
   });
+  if (g.ui.phase === 'play' && chzOn()) { // чизкейк с ценником
+    box(ctx, '#1a1024', 46, 118, 19, 4); box(ctx, '#ffd25a', 47, 119, 17, 2); box(ctx, '#1a1024', 48, 106, 15, 12); box(ctx, '#ffe6a8', 49, 110, 13, 8); box(ctx, '#fff6d8', 49, 111, 1, 6); box(ctx, '#7a3a1c', 49, 107, 13, 4); box(ctx, '#a8582a', 50, 107, 9, 1); for (const k of [51, 55, 59]) box(ctx, '#7a3a1c', k, 111, 1, 1);
+    box(ctx, '#1a1024', 49, 95, 13, 9); box(ctx, '#ffffff', 50, 96, 11, 7); digits(ctx, PRICE, 55.5, 99.5, '#e0384f'); box(ctx, '#1a1024', 55, 104, 1, 3);
+    if (t % 2.4 < .5) { box(ctx, '#ffffff', 62, 105, 1, 3); box(ctx, '#ffffff', 61, 106, 3, 1); }
+  }
   // станции с едой
   const menu = cfg().menu, sw = W / menu.length;
   menu.forEach((id, i) => {
@@ -234,6 +263,7 @@ function press(e) {
   const r = e.currentTarget.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H;
   if (g.ui.phase !== 'play' || done) return;
   if (y > 214) station(Math.min(cfg().menu.length - 1, Math.max(0, Math.floor(x / (W / cfg().menu.length)))));
+  else if (chzOn() && x > 43 && x < 68 && y > 92 && y < 126) cheese();
   else if (y > 20 && y < 148) guest(Math.min(2, Math.max(0, Math.floor(x / (W / 3)))));
   else if (Math.abs(x - roma.x) < 26 && (hud.tray.length || queue.length)) { hud.tray = []; queue = []; sfx('whoosh'); say('Поднос пустой', 700); }
 }

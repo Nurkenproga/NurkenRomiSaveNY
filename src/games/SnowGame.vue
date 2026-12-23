@@ -4,6 +4,7 @@
 import { ref, reactive, computed, onMounted, onBeforeUnmount, watch } from 'vue';
 import PixelStage from '../components/PixelStage.vue';
 import StarsRow from '../components/StarsRow.vue';
+import TeaCard from './shared/TeaCard.vue';
 import StoryCard from '../components/StoryCard.vue';
 import { createStreet, drawCat, lampLight, W, H, GROUND, LAMPS, CAT, HOUSES } from './snow/street.js';
 import { drawHero } from '../pixel/walker.js';
@@ -38,7 +39,7 @@ const [dark, dk] = makeCanvas(W, H);
 const save = gameSave(1);
 save.n = LEVELS.length;
 const replay = store.done.has(1);           // уже проходила — показываем меню уровней
-const ui = reactive({ phase: replay ? 'menu' : 'intro', level: replay ? 0 : Math.min(save.reached, 4), single: false, stars: 0, caught: 0, left: 0, hearts: 3, got: 0, combo: 0, toast: '', windDir: 0 });
+const ui = reactive({ phase: replay ? 'menu' : 'intro', level: replay ? 0 : Math.min(save.reached, 4), single: false, stars: 0, tea: false, helped: false, caught: 0, left: 0, hearts: 3, got: 0, combo: 0, toast: '', windDir: 0 });
 const L = () => LEVELS[ui.level];
 const story = ref(!replay && save.reached === 0);
 
@@ -52,11 +53,11 @@ resetLevel();
 // для автотеста в ?dev
 if (store.dev) window.__snow = { ui, get items() { return items; }, get roma() { return roma; }, LEVELS };
 
-function startLevel() { if (ui.phase === 'play') return; resetLevel(); ui.phase = 'play'; }
+function startLevel() { if (ui.phase === 'play') return; ui.tea = ui.helped = false; resetLevel(); ui.phase = 'play'; }
 function clearLevel() {
   ui.phase = 'clear';
   // ★ = сердечки; на 3★ нужно ещё и успеть: осталось ≥ 30% времени
-  ui.stars = Math.max(1, ui.hearts - (ui.left < L().time * 0.3 ? 1 : 0));
+  ui.stars = ui.helped ? 1 : Math.max(1, ui.hearts - (ui.left < L().time * 0.3 ? 1 : 0)); save.fails = 0;
   save.stars[ui.level] = Math.max(save.stars[ui.level] || 0, ui.stars);
   save.reached = Math.max(save.reached, ui.level + 1);      // прогресс сохраняется после каждого уровня
 }
@@ -69,7 +70,8 @@ function nextLevel() {
 function toMenu() { ui.single = false; ui.phase = 'menu'; }
 function pick(i) { if (i > save.reached || i > 4) return; ui.level = i; ui.single = true; resetLevel(); ui.phase = 'intro'; }
 function playAll() { ui.level = 0; ui.single = false; resetLevel(); ui.phase = 'intro'; }
-watch(() => ui.phase, p => { if (p === 'clear') sfx('win', ui.stars); if (p === 'fail') sfx('lose'); });
+watch(() => ui.phase, p => { if (p === 'clear') sfx('win', ui.stars); if (p === 'fail') { sfx('lose'); save.fails = (save.fails || 0) + 1; ui.tea = save.fails % 5 === 0; } });
+function together() { ui.tea = false; ui.helped = true; clearLevel(); } // Нуркен помог (shared/TeaCard.vue)
 let toastT = 0;
 function say(m) { ui.toast = m; clearTimeout(toastT); toastT = setTimeout(() => (ui.toast = ''), 2600); }
 
@@ -252,15 +254,18 @@ const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2,
         <template v-else-if="ui.phase === 'clear'">
           <div class="h">Ура! <PixIcon n="snow" /></div>
           <div class="stars"><StarsRow :n="ui.stars" /></div>
-          <p v-if="L().letters">«ЖДУ ТЕБЯ» — и я правда жду <PixIcon n="heart" /></p>
+          <p v-if="ui.helped">Вдвоём получилось! За тремя звёздами можно вернуться потом.</p>
+          <p v-else-if="L().letters">«ЖДУ ТЕБЯ» — и я правда жду <PixIcon n="heart" /></p>
           <p v-else>Поймано {{ ui.caught }}. Отлично!</p>
           <button class="btn gold" @click="nextLevel">{{ ui.single ? 'К уровням' : ui.level < 4 ? 'Дальше' : replay ? 'Финиш' : 'Забрать подарок' }} <PixIcon n="right" /></button>
           <button v-if="ui.stars < 3" class="btn link" @click="ui.phase = 'intro'"><PixIcon n="retry" /> переиграть на 3 звезды</button>
         </template>
+        <TeaCard v-else-if="ui.phase === 'fail' && ui.tea" @together="together" @again="startLevel" />
         <template v-else-if="ui.phase === 'fail'">
           <div class="h">Почти!</div>
           <p>{{ ui.hearts <= 0 ? 'Сосульки победили в этот раз.' : 'Время вышло.' }} Попробуем ещё?</p>
           <button class="btn gold" @click="startLevel">Ещё раз <PixIcon n="retry" /></button>
+          <button v-if="save.fails >= 5" class="btn link" @click="together">пройти вместе с Нуркеном <PixIcon n="heart" /></button>
           <button v-if="replay" class="btn link" @click="toMenu"><PixIcon n="left" /> к уровням</button>
         </template>
         <template v-else-if="ui.phase === 'done'">
