@@ -18,14 +18,14 @@ export const DAYS = [
   { n: 12, date: '2026-12-31', title: 'Салют',                ornament: { type: 'star', color: '#f2c14e' } },
   { n: 13, date: '2027-01-01', title: 'Мандарины',               ornament: { type: 'mandarin', color: '#ff8a2a' } },
   { n: 14, date: '2027-01-02', title: 'Каток',         ornament: { type: 'ball', color: '#a66be0' } },
-  { n: 15, date: '2027-01-03', title: 'Созвездия',      ornament: { type: 'heart', color: '#e0384f' } },
-  { n: 16, date: '2027-01-04', title: 'Колокольчики',             ornament: { type: 'candy', color: '#e0384f' } },
+  { n: 15, date: '2027-01-03', title: 'Рыбалка',      ornament: { type: 'heart', color: '#e0384f' } },
+  { n: 16, date: '2027-01-04', title: 'Пузыри',             ornament: { type: 'candy', color: '#e0384f' } },
   { n: 17, date: '2027-01-05', title: 'Сапёр',                ornament: { type: 'ball', color: '#5ce0d8' } },
-  { n: 18, date: '2027-01-06', title: 'Санки',                 ornament: { type: 'bell', color: '#dfe6f2' } },
-  { n: 19, date: '2027-01-07', title: 'Письмо Деду Морозу',     ornament: { type: 'ball', color: '#ff8ab8' } },
-  { n: 20, date: '2027-01-08', title: 'Чемодан',     ornament: { type: 'gift', color: '#4fbf6a' } },
-  { n: 21, date: '2027-01-09', title: 'Самолёт',               ornament: { type: 'heart', color: '#ff8ab8' } },
-  { n: 22, date: '2027-01-10', title: 'Раскраска',          ornament: { type: 'plane', color: '#dfe6f2' } }
+  { n: 18, date: '2027-01-06', title: 'Сноуборд',                 ornament: { type: 'bell', color: '#dfe6f2' } },
+  { n: 19, date: '2027-01-07', title: 'Снежный ком',     ornament: { type: 'ball', color: '#ff8ab8' } },
+  { n: 20, date: '2027-01-08', title: 'Раскраска',     ornament: { type: 'heart', color: '#ff8ab8' } },
+  { n: 21, date: '2027-01-09', title: 'Чемодан',               ornament: { type: 'gift', color: '#4fbf6a' } },
+  { n: 22, date: '2027-01-10', title: 'Самолёт',          ornament: { type: 'plane', color: '#dfe6f2' } }
 ];
 
 export const FINAL_DATE = '2027-01-11';
