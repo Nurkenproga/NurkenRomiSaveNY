@@ -12,6 +12,7 @@ const props = defineProps({
   failText: String,
   doneText: String,
   three: String,         // за что дают 3 звезды (показывается в карточке уровня)
+  low: Boolean,          // карточки «Ура!» и финала — внизу, чтобы был виден результат
   endlessText: String    // есть — значит у игры есть бесконечный режим (правила для его карточки)
 });
 // история дня — только при самом первом запуске игры
@@ -22,7 +23,7 @@ const emit = defineEmits(['win']);
 <template>
   <StoryCard v-if="story" :day="g.day" @done="story = false" />
   <Transition name="fade">
-    <div v-if="g.ui.phase !== 'play' && !story" class="card" @pointerdown.stop>
+    <div v-if="g.ui.phase !== 'play' && !story" class="card" :class="{ low: low && ['clear', 'done'].includes(g.ui.phase) }" @pointerdown.stop>
       <template v-if="g.ui.phase === 'intro'">
         <div class="k">Уровень {{ g.ui.level + 1 }}/{{ g.levels.length }} <StarsRow v-if="g.save.stars[g.ui.level]" :n="g.save.stars[g.ui.level]" /></div>
         <div class="h">{{ g.L().name }}</div>
@@ -76,6 +77,7 @@ const emit = defineEmits(['win']);
         <div class="h">{{ g.ui.newBest ? 'Новый рекорд!' : 'Игра окончена' }} <PixIcon v-if="g.ui.newBest" n="spark" /></div>
         <div class="score">{{ g.ui.score }}</div>
         <p><PixText :t="g.ui.newBest ? 'Лучший результат — сохранён ♥' : `рекорд: ${g.save.best || 0}`" /></p>
+        <button v-if="!g.replay && g.save.reached >= g.levels.length" class="btn gold" @click="emit('win')">Открыть коробочку <PixIcon n="gift" /></button>
         <button class="btn gold" @click="g.startEndless()">Ещё раз <PixIcon n="retry" /></button>
         <button class="btn link" @click="g.toMenu()"><PixIcon n="left" /> к уровням</button>
       </template>
@@ -89,6 +91,8 @@ const emit = defineEmits(['win']);
   position: absolute; left: 8%; right: 8%; top: 28%; padding: calc(var(--p) * 7) calc(var(--p) * 6); text-align: center; z-index: 3;
   background: rgba(10, 8, 30, .94); border: var(--p) solid #f2c46b; box-shadow: 0 0 0 var(--p) #05030c, 0 0 calc(var(--p) * 10) rgba(242, 196, 107, .25);
 }
+.card.fade-leave-active { pointer-events: none; }
+.card.low { top: auto; bottom: 3%; padding: calc(var(--p) * 5) calc(var(--p) * 6) calc(var(--p) * 4); } .card.low .stars { font-size: calc(var(--p) * 7); margin: 0; } .card.low .h { margin-bottom: calc(var(--p) * 2.5); } .card.low p { margin-bottom: calc(var(--p) * 3.5); }
 .k { font-size: calc(var(--p) * 3.2); color: #a9b0d6; margin-bottom: calc(var(--p) * 3); }
 .k .stars-row { font-size: calc(var(--p) * 4); }
 .h { font-size: calc(var(--p) * 6); color: #fff0b0; margin-bottom: calc(var(--p) * 4); text-shadow: 0 var(--p) 0 #8a5a1c; }

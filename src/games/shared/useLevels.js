@@ -10,7 +10,8 @@ export function useLevels(day, levels, { reset = () => {} } = {}) {
   save.n = levels.length; // нужно для «идеально пройдена» (все уровни на ★★★)
   const replay = store.done.has(day);
   const last = levels.length - 1;
-  const ui = reactive({ phase: replay ? 'menu' : 'intro', level: replay ? 0 : Math.min(save.reached, last), single: false, stars: 0, endless: false, score: 0, newBest: false });
+  const ui = reactive({ phase: replay ? 'menu' : save.reached > last ? 'done' : 'intro', // всё пройдено, но коробочка не открыта → сразу к ней
+    level: replay ? 0 : Math.min(save.reached, last), single: false, stars: 0, endless: false, score: 0, newBest: false });
   const L = () => levels[ui.level];
   const g = {
     day, ui, save, replay, levels, L,
