@@ -1,5 +1,6 @@
 // Общая логика уровней мини-игры: интро → игра → «Ура!»/«Почти!» → дальше; звёзды, сохранение, меню переигровки.
 // Использование: const g = useLevels(2, LEVELS, { reset }); g.clear(stars) / g.fail() из игры; <LevelShell :g="g" …/> рисует карточки.
+// Бонусные уровни: { bonus: true, … } в конце списка — открываются после основных, для «идеально» и коробочки не нужны.
 // Бесконечный режим (если игра его умеет): g.ui.endless = true, игра считает очки и в конце зовёт g.over(score); рекорд — save.best.
 import { reactive, computed } from 'vue';
 import { store, gameSave } from '../../store.js';
@@ -7,14 +8,15 @@ import { sfx } from '../../audio/sfx.js';
 
 export function useLevels(day, levels, { reset = () => {} } = {}) {
   const save = gameSave(day);
-  save.n = levels.length; // нужно для «идеально пройдена» (все уровни на ★★★)
+  const main = levels.filter(l => !l.bonus).length;
+  save.n = main; // нужно для «идеально пройдена» (все уровни на ★★★)
   const replay = store.done.has(day);
-  const last = levels.length - 1;
+  const last = main - 1;
   const ui = reactive({ phase: replay ? 'menu' : save.reached > last ? 'done' : 'intro', // всё пройдено, но коробочка не открыта → сразу к ней
     level: replay ? 0 : Math.min(save.reached, last), single: false, stars: 0, endless: false, score: 0, newBest: false });
   const L = () => levels[ui.level];
   const g = {
-    day, ui, save, replay, levels, L,
+    day, ui, save, replay, levels, L, last, bonus: levels.length - main,
     totalStars: computed(() => save.stars.reduce((a, b) => a + (b || 0), 0)),
     start() { if (ui.phase === 'play') return; reset(); ui.phase = 'play'; },
     clear(stars = 3) {
@@ -30,7 +32,7 @@ export function useLevels(day, levels, { reset = () => {} } = {}) {
       if (ui.level < last) { ui.level++; ui.phase = 'intro'; } else ui.phase = 'done';
     },
     toMenu() { ui.single = false; ui.endless = false; ui.phase = 'menu'; },
-    pick(i) { if (i > save.reached || i > last) return; ui.endless = false; ui.level = i; ui.single = true; ui.phase = 'intro'; },
+    pick(i) { if (i > last ? save.reached <= last : i > save.reached) return; ui.endless = false; ui.level = i; ui.single = true; ui.phase = 'intro'; },
     playAll() { ui.endless = false; ui.level = 0; ui.single = false; ui.phase = 'intro'; },
     // бесконечный режим — открывается после всех уровней
     endlessOpen: () => save.reached > last,

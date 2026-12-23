@@ -25,7 +25,7 @@ const emit = defineEmits(['win']);
   <Transition name="fade">
     <div v-if="g.ui.phase !== 'play' && !story" class="card" :class="{ low: low && ['clear', 'done'].includes(g.ui.phase) }" @pointerdown.stop>
       <template v-if="g.ui.phase === 'intro'">
-        <div class="k">Уровень {{ g.ui.level + 1 }}/{{ g.levels.length }} <StarsRow v-if="g.save.stars[g.ui.level]" :n="g.save.stars[g.ui.level]" /></div>
+        <div class="k">{{ g.ui.level > g.last ? `Бонус ${g.ui.level - g.last}/${g.bonus}` : `Уровень ${g.ui.level + 1}/${g.last + 1}` }} <StarsRow v-if="g.save.stars[g.ui.level]" :n="g.save.stars[g.ui.level]" /></div>
         <div class="h">{{ g.L().name }}</div>
         <p v-if="!g.replay && !g.ui.single && g.ui.level > 0 && g.ui.level === g.save.reached" class="cont">Продолжаем с того места, где ты остановилась <PixIcon n="spark" /></p>
         <p><PixText :t="g.L().text" /></p>
@@ -37,7 +37,7 @@ const emit = defineEmits(['win']);
         <div class="h">Ура! <PixIcon n="spark" /></div>
         <div class="stars"><StarsRow :n="g.ui.stars" /></div>
         <p><PixText :t="clearText || 'Отлично!'" /></p>
-        <button class="btn gold" @click="g.next()">{{ g.ui.single ? 'К уровням' : g.ui.level < g.levels.length - 1 ? 'Дальше' : g.replay ? 'Финиш' : 'Забрать подарок' }} <PixIcon n="right" /></button>
+        <button class="btn gold" @click="g.next()">{{ g.ui.single ? 'К уровням' : g.ui.level < g.last ? 'Дальше' : g.replay ? 'Финиш' : 'Забрать подарок' }} <PixIcon n="right" /></button>
         <button v-if="g.ui.stars < 3" class="btn link" @click="g.ui.phase = 'intro'"><PixIcon n="retry" /> переиграть на 3 звезды</button>
       </template>
       <template v-else-if="g.ui.phase === 'fail'">
@@ -51,6 +51,7 @@ const emit = defineEmits(['win']);
         <p v-if="!g.replay"><PixText :t="doneText || 'Дверка пройдена. Тебя ждёт подарок.'" /></p>
         <p v-else>Снова все уровни! <StarsRow :n="1" :of="1" /> {{ g.totalStars.value }}/{{ g.levels.length * 3 }}</p>
         <button v-if="!g.replay" class="btn gold" @click="emit('win')">{{ COMICS[g.day] ? 'Что было дальше' : 'Открыть коробочку' }} <PixIcon :n="COMICS[g.day] ? 'right' : 'gift'" /></button>
+        <button v-if="g.bonus && !g.replay" class="btn link" @click="g.toMenu()">открылись бонусные уровни: {{ g.bonus }} <PixIcon n="right" /></button>
         <button v-if="endlessText && !g.replay" class="btn link" @click="g.endlessIntro()">открылся бесконечный режим <PixIcon n="right" /></button>
         <button v-else class="btn gold" @click="g.toMenu()">К уровням <PixIcon n="right" /></button>
       </template>
@@ -58,8 +59,8 @@ const emit = defineEmits(['win']);
         <div class="k">{{ date }} · <StarsRow :n="1" :of="1" /> {{ g.totalStars.value }}/{{ g.levels.length * 3 }}</div>
         <div class="h">{{ title }}</div>
         <div class="levels">
-          <button v-for="(lv, i) in g.levels" :key="i" class="lvl" @click="g.pick(i)">
-            <span>{{ i + 1 }}. {{ lv.name }}</span><StarsRow :n="g.save.stars[i] || 0" />
+          <button v-for="(lv, i) in g.levels" :key="i" class="lvl" :class="{ bonus: lv.bonus, shut: lv.bonus && !g.endlessOpen() }" @click="g.pick(i)">
+            <span><PixIcon v-if="lv.bonus" n="gift" /><template v-else>{{ i + 1 }}.</template> {{ lv.name }}</span><StarsRow :n="g.save.stars[i] || 0" />
           </button>
         </div>
         <button v-if="endlessText && g.endlessOpen()" class="btn endl" @click="g.endlessIntro()">Бесконечный режим<small v-if="g.save.best">рекорд {{ g.save.best }}</small></button>
@@ -107,5 +108,6 @@ p { font-size: calc(var(--p) * 3.6); line-height: 1.7; color: #dcd6ff; margin: 0
 .levels { display: flex; flex-direction: column; gap: calc(var(--p) * 1.5); margin: calc(var(--p) * 3) 0; }
 .lvl { font: inherit; font-size: calc(var(--p) * 3.4); display: flex; justify-content: space-between; gap: calc(var(--p) * 2); align-items: center;
   padding: calc(var(--p) * 2) calc(var(--p) * 2.5); background: #1e1440; color: #efe6ff; border: calc(var(--p) * 0.6) solid #4a3a80; cursor: pointer; text-align: left; }
+.levels { max-height: calc(var(--p) * 130); overflow-y: auto; touch-action: pan-y; } .lvl.bonus { border-color: #a8803a; color: #ffd98a; } .lvl.shut { opacity: .45; }
 .lvl .stars-row { font-size: calc(var(--p) * 4.4); flex: none; }
 </style>

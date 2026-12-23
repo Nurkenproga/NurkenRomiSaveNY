@@ -17,22 +17,25 @@ import { findEgg } from '../data/eggs.js';
 
 const emit = defineEmits(['win', 'exit']);
 const W = 162, H = 288;
-const L0 = 22, R0 = 140, FLOOR = 262, DROP_Y = 66, DANGER = 100;
+const FLOOR = 262;
+// коробка растёт вместе с уровнями: [ширина, высота до красной линии]
+let L0 = 22, R0 = 140, DROP_Y = 66, DANGER = 100;
+function setBox([w, h]) { L0 = 81 - w / 2; R0 = 81 + w / 2; DANGER = FLOOR - h; DROP_Y = DANGER - 36; }
 
 // ступени: [название, радиус, цвет, тёмный, украшение]
 const T = [null,
-  ['бусинка', 4.5, '#ff8ab8', '#b04a78', ''], ['карамелька', 6.5, '#fff6e8', '#c8b8d8', 'stripe'],
-  ['колокольчик', 8, '#f2c46b', '#a8782a', 'bell'], ['шишка', 10, '#a8683a', '#5a3418', 'cone'],
-  ['шарик', 12, '#5ad1c8', '#2a7a80', 'cap'], ['снежок', 14.5, '#eef2ff', '#9aa6d8', 'flake'],
-  ['пряник', 17, '#c8843f', '#6a3a1e', 'ginger'], ['большой шар', 20, '#e0384f', '#7a1a30', 'cap'],
-  ['звезда', 23.5, '#ffd24a', '#b08010', 'star'], ['сердце', 28, '#ff6a8a', '#9a2a4a', 'heart']];
+  ['бусинка', 6, '#ff8ab8', '#b04a78', ''], ['карамелька', 8.5, '#fff6e8', '#c8b8d8', 'stripe'],
+  ['колокольчик', 10.5, '#f2c46b', '#a8782a', 'bell'], ['шишка', 13, '#a8683a', '#5a3418', 'cone'],
+  ['шарик', 15.5, '#5ad1c8', '#2a7a80', 'cap'], ['снежок', 18.5, '#eef2ff', '#9aa6d8', 'flake'],
+  ['пряник', 22, '#c8843f', '#6a3a1e', 'ginger'], ['большой шар', 26, '#e0384f', '#7a1a30', 'cap'],
+  ['звезда', 30.5, '#ffd24a', '#b08010', 'star'], ['сердце', 36, '#ff6a8a', '#9a2a4a', 'heart']];
 
 const LEVELS = [
-  { name: 'Коробка с игрушками', text: 'Веди пальцем — игрушка едет над коробкой. Отпусти — упадёт. Две одинаковые сливаются в следующую. Собери снежок!', goal: 6, par: 22 },
-  { name: 'Побольше', text: 'Не дай игрушкам подняться выше красной линии. Цель — пряник.', goal: 7, par: 40 },
-  { name: 'Кот помогает', text: 'Кот иногда толкает коробку лапой — всё подпрыгивает. Цель — большой шар.', goal: 8, par: 66, cat: true },
-  { name: 'Тесно', text: 'Линия опустилась — места меньше. Снова большой шар, но в тесноте.', goal: 8, par: 66, danger: 114 },
-  { name: 'Звезда на макушку', text: 'Собери звезду для макушки ёлки! (А если слить две звезды — будет секрет…)', goal: 9, par: 130, cat: true }
+  { name: 'Коробка с игрушками', text: 'Веди пальцем — игрушка едет над коробкой. Отпусти — упадёт. Две одинаковые сливаются в следующую. Собери снежок!', goal: 6, par: 22, box: [82, 96] },
+  { name: 'Побольше', text: 'Не дай игрушкам подняться выше красной линии. Цель — пряник.', goal: 7, par: 44, box: [96, 118] },
+  { name: 'Кот помогает', text: 'Кот иногда толкает коробку лапой — всё подпрыгивает. Цель — большой шар.', goal: 8, par: 78, cat: true, box: [112, 140] },
+  { name: 'Тесно', text: 'Коробка узкая — места меньше. Снова большой шар, но в тесноте.', goal: 8, par: 82, box: [96, 140] },
+  { name: 'Звезда на макушку', text: 'Собери звезду для макушки ёлки! (А если слить две звезды — будет секрет…)', goal: 9, par: 145, cat: true, box: [118, 162] }
 ];
 
 const hud = reactive({ drops: 0, best: 1, next: 1, msg: '', score: 0 });
@@ -43,15 +46,16 @@ function rollTier() {                                 // что падает: м
   return r < .38 ? 1 : r < .68 ? 2 : r < .88 || top < 4 ? Math.min(3, top) : 4;
 }
 function reset() {
+  setBox(g.ui.endless ? [118, 162] : g.L().box); boxKey = '';
   clearTimeout(winT); items = []; sparks = []; rings = []; floats = []; chain = 0; chainT = 0; shake = 0; done = false; dangerT = 0; paw = 0;
   catT = 9 + Math.random() * 4; cool = 0; aimX = 81;
   Object.assign(hud, { drops: 0, best: 1, msg: '', score: 0 });
   cur = rollTier(); hud.next = rollTier();
 }
 const g = useLevels(11, LEVELS, { reset });
-const dangerY = () => (!g.ui.endless && g.L().danger) || DANGER;
+const dangerY = () => DANGER;
 const catOn = () => g.ui.endless || g.L().cat;
-if (store.dev) window.__merge = { g, hud, get items() { return items; }, get cur() { return cur; }, aim: x => { aimX = x; }, drop, get dangerT() { return dangerT; } };
+if (store.dev) window.__merge = { g, hud, tick: update, box: () => [L0, R0, DANGER], get items() { return items; }, get cur() { return cur; }, aim: x => { aimX = x; }, drop, get dangerT() { return dangerT; } };
 
 function say(m, ms = 1200) { hud.msg = m; clearTimeout(msgT); msgT = setTimeout(() => hud.msg = '', ms); }
 const clampX = (x, r) => Math.max(L0 + r, Math.min(R0 - r, x));
@@ -150,10 +154,10 @@ const starry = (u, v) => { const k = (((Math.atan2(v, u) + Math.PI / 2) / (Math.
 const heart = (u, v) => { const a = u * 1.16, b = -v * 1.16 + .2; return (a * a + b * b - 1) ** 3 - a * a * b * b * b <= 0; };
 const bell = (u, v) => v < .72 ? (v > .42 ? Math.abs(u) < .95 : v > -.95 && Math.abs(u) < .3 + .5 * Math.sqrt(Math.max(0, (v + .95) / 1.37))) : v < 1.02 && Math.abs(u) < .28;
 const cone = (u, v) => (u / .8) ** 2 + ((v - .02) / 1.02) ** 2 <= 1;
-const face = (x, m, R, c = OUT) => { const e = Math.round(R * .34), y = m + Math.round(R * .05); for (const d of [-1, 1]) { box(x, c, m + d * e - 1, y - 1, 2, 3); box(x, '#ffffff', m + d * e - 1, y - 1, 1, 1); box(x, '#ff8aa0', m + d * (e + 3) - 1, y + 3, 3, 1); } box(x, c, m - 1, y + 3, 1, 1); box(x, c, m, y + 4, 1, 1); box(x, c, m + 1, y + 3, 1, 1); };
+const face = (x, m, R, c = OUT) => { const e = Math.round(R * .34), y = m + Math.round(R * .02); for (const d of [-1, 1]) { box(x, c, m + d * e - 1, y - 2, 3, 5); box(x, '#ffffff', m + d * e - 1, y - 2, 2, 2); box(x, '#ff8aa0', m + d * (e + 4) - 1, y + 4, 4, 2); } for (const [a, b] of [[-3, 4], [-2, 5], [-1, 6], [0, 6], [1, 6], [2, 5], [3, 4]]) box(x, c, m + a, y + b, 1, 1); };
 const cap = (x, m) => { box(x, OUT, m - 3, 0, 7, 4); box(x, '#ffd86a', m - 2, 0, 5, 3); box(x, '#fff6c8', m - 2, 0, 2, 3); };
 const flake = (x, m, L, c) => { for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; for (let q = 0; q <= L; q++) box(x, c, m + Math.cos(a) * q, m + Math.sin(a) * q, 1, 1); for (const d of [-.5, .5]) for (let q = 1; q < L * .4; q++) box(x, c, m + Math.cos(a) * L * .55 + Math.cos(a + d * 1.6) * q, m + Math.sin(a) * L * .55 + Math.sin(a + d * 1.6) * q, 1, 1); } };
-let A = null, bg = null, front = null;
+let A = null, bg = null, front = null, back = null, boxKey = '';
 const icons = reactive([]), snow = makeSnow(16, 62, 46, 11);
 function make() {
   const zig = (u, k) => Math.abs(((u * k) % 2 + 2) % 2 - 1) - .5;
@@ -164,7 +168,7 @@ function make() {
     [cone, (u, v) => { const row = Math.floor((v + 1) * 5), q = ((u * 3.2 + (row % 2) * .5) % 1 + 1) % 1, y = ((v + 1) * 5) % 1; return y > .72 || q < .16 ? '#5a3018' : y < .22 ? '#f0e2d0' : '#b0703e'; }, (x, m, R) => { box(x, '#2a7460', m - 4, 1, 4, 2); box(x, '#4fae6a', m + 1, 1, 4, 2); box(x, '#e0384f', m - 1, 1, 2, 2); }],
     [round, (u, v) => (Math.abs(v) < .3 ? (Math.abs(v - zig(u, 3) * .26) < .1 ? '#ffd86a' : '#1f7f8a') : Math.abs(v) < .4 ? WHITE : '#4fd0c4'), cap],
     [round, (u, v, i, j) => (bayer(i, j) < Math.hypot(u, v) * .35 ? '#c4d4ff' : '#f6f9ff'), (x, m, R) => { flake(x, m, R - 4, '#8fc4f8'); }],
-    [round, (u, v) => { const d = Math.hypot(u, v), a = Math.atan2(v, u); return Math.abs(d - .8 - Math.sin(a * 12) * .05) < .055 ? WHITE : '#cc8842'; }, (x, m, R) => { face(x, m - 0, R); for (const [a, b, c] of [[0, -8, '#e0384f'], [-5, -7, '#7dd05a'], [5, -7, '#7ad8ff']]) { box(x, OUT, m + a - 1, m + b - 1, 3, 3); box(x, c, m + a - 1, m + b - 1, 2, 2); } }],
+    [round, (u, v) => { const d = Math.hypot(u, v), a = Math.atan2(v, u); return Math.abs(d - .8 - Math.sin(a * 12) * .05) < .055 ? WHITE : '#cc8842'; }, (x, m, R) => { face(x, m - 0, R); for (const [a, b, c] of [[0, -13, '#e0384f'], [-8, -11, '#7dd05a'], [8, -11, '#7ad8ff'], [0, 14, '#ffd25a']]) { box(x, OUT, m + a - 1, m + b - 1, 3, 3); box(x, c, m + a - 1, m + b - 1, 2, 2); } }],
     [round, (u, v) => { const a = Math.abs(v); if (a < .34) return Math.abs(Math.abs(u) - .001 + a) % .5 < .13 ? '#fff6c8' : '#c02440'; return a < .42 ? '#ffd86a' : a > .62 && a < .69 ? '#ff9aa8' : '#e8405a'; }, (x, m, R) => { cap(x, m); for (const d of [-10, 0, 10]) { box(x, '#ffd86a', m + d - 2, m - 1, 5, 3); box(x, '#ffd86a', m + d - 1, m - 2, 3, 5); box(x, '#ffffff', m + d, m, 1, 1); } }],
     [starry, (u, v) => { const k = (((Math.atan2(v, u) + Math.PI / 2) / (Math.PI * 2) * 5) % 1 + 1) % 1; return Math.hypot(u, v) < .56 ? '#ffe27a' : k < .5 ? '#ffd040' : '#f0ac28'; }, (x, m, R) => face(x, m, R * .9)],
     [heart, (u, v) => (heart(u * 1.3, v * 1.3 - .02) ? '#ff5a80' : '#ff9ab4'), (x, m) => { x.fillStyle = OUT; x.font = '8px "Press Start 2P"'; x.textAlign = 'center'; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) x.fillText('R♥N', m + a + 1, m + 3 + b); x.fillStyle = '#ffffff'; x.fillText('R♥N', m + 1, m + 3); }]];
@@ -172,7 +176,7 @@ function make() {
   A.cat = catSit(0, 1); A.catZ = catSit(0, 1, true);
   A.gifts = [['#4a9ae0', '#fff6e8', 13, 11], ['#7dd05a', '#e0384f', 9, 8]].map(([c, r2, w, h]) => canvas(w + 2, h + 5, x => { box(x, OUT, 0, 4, w + 2, h + 1); box(x, c, 1, 5, w, h - 1); box(x, 'rgba(255,255,255,.3)', 1, 5, w, 2); box(x, r2, w / 2, 5, 2, h - 1); for (const d of [-3, 2]) { box(x, OUT, w / 2 + d - 1, 0, 5, 5); box(x, r2, w / 2 + d, 1, 3, 3); } }));
   icons.splice(0, 99, ...A.slice(0, 11).map(a => a ? canvas(a.c.width, a.c.height, x => { x.drawImage(a.c, 0, 0); x.drawImage(a.s, 0, 0); }).toDataURL() : ''));
-  const R = mulberry(11), BL = L0 - 4, BR = R0 + 4, TOP = DANGER - 18;
+  const R = mulberry(11);
   bg = gradient(W, H, ['#1c1444', '#2a1c58', '#3c2668', '#4e3074'], x => {
     for (let i = 0; i < W; i += 14) box(x, 'rgba(200,180,255,.05)', i, 0, 7, H); for (let j = 0; j < 16; j++) for (let i = 0; i < 12; i++) { const a = i * 14 + (j % 2) * 7, b = 6 + j * 17; box(x, 'rgba(255,220,160,.13)', a, b - 1, 1, 3); box(x, 'rgba(255,220,160,.13)', a - 1, b, 3, 1); }
     // окно со снежной ночью
@@ -187,9 +191,16 @@ function make() {
     for (const d of [0, 1]) for (let k = 0; k < 8; k++) { const y = 96 + k * 20, w = 13 + (k % 2) * 3; for (let i = 0; i < w; i++) { const xx = d ? W - 1 - i : i, h = 3 + (w - i) * .45; box(x, i % 2 ? '#1c5248' : '#2a7460', xx, y + i * .5 - h, 1, h * 2); if (i % 3 === 0) box(x, '#e8f0ff', xx, y + i * .5 - h, 1, 1); } box(x, OUT, d ? W - 11 : 7, y + 8, 5, 5); box(x, BULB[(k + d) & 3], d ? W - 10 : 8, y + 9, 3, 3); box(x, '#fff', d ? W - 10 : 8, y + 9, 1, 1); }
     // пол и коврик
     box(x, '#5a3224', 0, 262, W, 26); for (let y = 262; y < H; y += 7) { box(x, '#3e2018', 0, y, W, 1); for (let i = (y % 2) * 14; i < W; i += 28) box(x, '#3e2018', i, y, 1, 7); } for (let j = 0; j < 14; j++) box(x, j % 13 === 0 ? '#ffd86a' : j % 4 < 2 ? '#8a2a4a' : '#a83a58', 8 - j / 3, 272 + j, 146 + j / 1.5, 1);
+    // венок на стене
+    for (let k = 0; k < 90; k++) { const a = k / 90 * 6.283, q = 13 + (k * 7 % 5) - 2; box(x, k % 3 ? '#2a7460' : '#4fae6a', 81 + Math.cos(a) * q, 104 + Math.sin(a) * q, 3, 3); } for (let k = 0; k < 9; k++) { const a = k / 9 * 6.283; box(x, OUT, 80 + Math.cos(a) * 13, 103 + Math.sin(a) * 13, 4, 4); box(x, BULB[k & 3], 81 + Math.cos(a) * 13, 104 + Math.sin(a) * 13, 2, 2); } box(x, OUT, 73, 115, 17, 7); box(x, '#e0384f', 74, 116, 6, 5); box(x, '#e0384f', 83, 116, 6, 5); box(x, '#ff8a9a', 79, 116, 5, 5);
+  });
+}
+function makeBox() {
+  const BL = L0 - 4, BR = R0 + 4, TOP = DANGER - 18; boxKey = L0 + '|' + DANGER;
+  back = canvas(W, H, x => {
     // коробка изнутри: бархат со звёздочками и мягким светом снизу
     for (let y = TOP; y < FLOOR; y++) for (let i = L0; i < R0; i++) { const q = (y - TOP) / (FLOOR - TOP) + (bayer(i, y) - .5) * .3 - Math.abs(i - 81) / 300; box(x, q > .75 ? '#34246c' : q > .4 ? '#281a58' : '#1c1244', i, y, 1, 1); }
-    for (let j = 0; j < 9; j++) for (let i = 0; i < 6; i++) { const a = L0 + 10 + i * 20 + (j % 2) * 10, b = TOP + 12 + j * 20; if (a < R0 - 3) { box(x, '#4a3890', a, b - 1, 1, 3); box(x, '#4a3890', a - 1, b, 3, 1); } }
+    for (let j = 0; j < 9; j++) for (let i = 0; i < 6; i++) { const a = L0 + 10 + i * 20 + (j % 2) * 10, b = TOP + 12 + j * 20; if (a < R0 - 3 && b < FLOOR - 3) { box(x, '#4a3890', a, b - 1, 1, 3); box(x, '#4a3890', a - 1, b, 3, 1); } }
     for (let j = 0; j < 6; j++) { box(x, 'rgba(0,0,0,.22)', L0, TOP, 6 - j, FLOOR - TOP); box(x, 'rgba(0,0,0,.12)', R0 - 6 + j, TOP, 6 - j, FLOOR - TOP); }
   });
   // стенки, клапаны и бант — поверх игрушек
@@ -206,12 +217,14 @@ function drawItem(ctx, x, y, t, { rot = 0, k = 1, a = 1 } = {}) {
 }
 function draw(ctx, t, dt) {
   if (!bg) make();
+  if (!boxKey) makeBox();
   if (g.ui.phase === 'play') update(dt);
   ctx.save(); if (shake > 0) ctx.translate(Math.round(Math.sin(t * 60) * 2 * shake / .35), 0);
   ctx.drawImage(bg, 0, 0);
   ctx.save(); ctx.translate(50, 30); drawSnow(ctx, snow, dt, 62, 46, .9); ctx.restore(); box(ctx, '#8a5430', 80, 30, 2, 46); box(ctx, '#ffffff', 48, 75, 66, 2);
   garland(ctx, t, 0, W, 21, { sag: 5 });
   for (let k = 0; k < 8; k++) for (const d of [0, 1]) if (Math.sin(t * 1.6 + k * 1.3 + d) > 0) light(ctx, d ? W - 9 : 9, 106 + k * 20, 9, BULB[(k + d) & 3], .5);
+  ctx.drawImage(back, 0, 0);
   // красная линия
   const dy = dangerY(), warn = dangerT > 0;
   if (warn) { ctx.globalAlpha = .12 + .1 * Math.sin(t * 12); box(ctx, '#ff3a5a', L0, DANGER - 18, R0 - L0, dy - DANGER + 18); ctx.globalAlpha = 1; }
@@ -231,7 +244,7 @@ function draw(ctx, t, dt) {
   ctx.restore();
   // подарки и кот: сидит у коробки, иногда толкает её лапой
   ctx.drawImage(A.gifts[0], pawSide < 0 ? 146 : 0, 268); ctx.drawImage(A.gifts[1], pawSide < 0 ? 139 : 14, 275);
-  const cx = pawSide < 0 ? 9 : 152, k = paw > 0 ? Math.sin((1 - paw / .7) * Math.PI) : 0;
+  const cx = pawSide < 0 ? Math.max(9, L0 - 16) : Math.min(152, R0 + 17), k = paw > 0 ? Math.sin((1 - paw / .7) * Math.PI) : 0;
   put(ctx, t % 4.3 < .16 ? A.catZ : A.cat, cx - pawSide * k * 5, 276 - k * 8);
   if (k > 0) { const px = cx - pawSide * (8 + k * 8); box(ctx, OUT, Math.min(px, cx) - 1, 261 - k * 4, Math.abs(px - cx) + 2, 7); box(ctx, '#f2a65a', Math.min(px, cx), 262 - k * 4, Math.abs(px - cx), 5); box(ctx, '#ffe6c4', pawSide > 0 ? px : px - 3, 262 - k * 4, 3, 5); }
   if (g.ui.phase === 'play') strip(ctx);
