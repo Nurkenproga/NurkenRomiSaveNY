@@ -1,6 +1,6 @@
 <script setup>
-// День 7 · «Кафе». Рома за стойкой: тап по еде — бежит и берёт на поднос, тап по гостю — отдаёт заказ.
-// Чай и кофе после каждой чашки наливаются заново. Терпение гостя кончилось — ушёл, минус сердечко. Тап по Роме — очистить поднос.
+// День 7 · «Пекарня Ромы» (она мечтает открыть свою). Рома за прилавком: тап по еде — бежит и берёт на поднос, тап по гостю — отдаёт заказ.
+// Чай, кофе и круассаны готовятся заново после каждого заказа (MAKE — секунды). Терпение гостя кончилось — ушёл, минус сердечко. Тап по Роме — очистить поднос.
 // Гости — зверята и снеговик (людей кодом не рисуем); Нуркен заходит спрайтом: рад чему угодно и поднимает всем настроение.
 import { reactive, onBeforeUnmount } from 'vue';
 import PixelStage from '../components/PixelStage.vue';
@@ -12,19 +12,19 @@ import { store } from '../store.js';
 import { sfx } from '../audio/sfx.js';
 
 const emit = defineEmits(['win', 'exit']);
-const W = 162, H = 288, SLOTS = [29, 81, 133], BAR = 122, WALK = 204, RUN = 190, POUR = 2.2;
+const W = 162, H = 288, SLOTS = [29, 81, 133], BAR = 122, WALK = 204, RUN = 190, MAKE = { tea: 2.2, coffee: 2.2, croi: 2.6 };
 
 const LEVELS = [
   { name: 'Открываемся', text: 'Тапни на еду — Рома положит её на поднос. Потом тапни на гостя, который её ждёт!', n: 7, menu: ['tea', 'simit'], size: 1, wait: 15, every: 3.4 },
-  { name: 'Сладкое', text: 'Гости проголодались — в заказе бывает по две вещи. Тап по Роме очищает поднос.', n: 10, menu: ['tea', 'simit', 'bak'], size: 2, wait: 13, every: 2.9 },
-  { name: 'Кофе-машина', text: 'Чай и кофе наливаются заново после каждой чашки — не забывай про них!', n: 13, menu: ['tea', 'coffee', 'simit', 'bak'], size: 2, wait: 11.5, every: 2.5 },
-  { name: 'Особый гость', text: 'Заглянет Нуркен. Он рад чему угодно из твоих рук — и у всех гостей поднимется настроение!', n: 16, menu: ['tea', 'coffee', 'simit', 'bak'], size: 3, wait: 11, every: 2.3, nurken: true },
-  { name: 'Час пик', text: 'Полное меню и полный зал. Успеешь всех накормить?', n: 21, menu: ['tea', 'coffee', 'simit', 'bak', 'lokum'], size: 3, wait: 10, every: 1.9, nurken: true }
+  { name: 'Круассаны', text: 'Забрала круассан — в печи уже румянится следующий. В заказе бывает по две вещи, а тап по Роме очищает поднос.', n: 10, menu: ['tea', 'simit', 'croi'], size: 2, wait: 13, every: 2.9 },
+  { name: 'Кофе-машина', text: 'Чай, кофе и круассаны готовятся не сразу — думай, что взять первым!', n: 13, menu: ['tea', 'coffee', 'simit', 'croi'], size: 2, wait: 11.5, every: 2.5 },
+  { name: 'Особый гость', text: 'Заглянет Нуркен — твой самый верный покупатель. Он рад чему угодно из твоих рук — и у всех гостей поднимется настроение!', n: 16, menu: ['tea', 'coffee', 'simit', 'croi'], size: 3, wait: 11, every: 2.3, nurken: true },
+  { name: 'Час пик', text: 'Свежие кексы, полная витрина и очередь до двери. Настоящая хозяйка пекарни справится!', n: 21, menu: ['tea', 'coffee', 'simit', 'croi', 'cake'], size: 3, wait: 10, every: 1.9, nurken: true }
 ];
 const cfg = () => {
   if (!g.ui.endless) return g.L();
   const k = Math.min(1, hud.served / 50);
-  return { n: Infinity, menu: ['tea', 'coffee', 'simit', 'bak', 'lokum'], size: hud.served > 5 ? 3 : 2, wait: 14 - k * 9, every: 3 - k * 1.9, nurken: true };
+  return { n: Infinity, menu: ['tea', 'coffee', 'simit', 'croi', 'cake'], size: hud.served > 5 ? 3 : 2, wait: 14 - k * 9, every: 3 - k * 1.9, nurken: true };
 };
 
 const hud = reactive({ hearts: 3, served: 0, coins: 0, tray: [], msg: '' });
@@ -36,10 +36,10 @@ function reset() {
   clearTimeout(endT);
   Object.assign(hud, { hearts: 3, served: 0, coins: 0, tray: [], msg: '' });
   guests = [null, null, null]; come = 0; inT = .6; queue = []; errors = 0; fx = []; done = false; lastKind = '';
-  stock = { tea: 0, coffee: 0 }; roma = { x: 81, dir: 'down', walk: false };
+  stock = { tea: 0, coffee: 0, croi: 0 }; roma = { x: 81, dir: 'down', walk: false };
 }
 const g = useLevels(7, LEVELS, { reset });
-if (store.dev) window.__cafe = { g, hud, station, guest, st: () => ({ guests, queue, stock, errors, menu: cfg().menu, done }) };
+if (store.dev) window.__bakery = { g, hud, station, guest, st: () => ({ guests, queue, stock, errors, menu: cfg().menu, done }) };
 
 const KINDS = ['cat0', 'cat1', 'cat2', 'dog', 'gull', 'snow'];
 function arrive() {
@@ -64,7 +64,7 @@ function act(q) {
   if (q.do === 'take') {
     const id = cfg().menu[q.i];
     if (hud.tray.length >= 3) return say('Поднос полный! Тапни на Рому, чтобы очистить');
-    hud.tray.push(id); if (id in stock) { stock[id] = POUR; sfx('pour'); } else sfx('pop'); return;
+    hud.tray.push(id); if (id in stock) { stock[id] = MAKE[id]; sfx(id === 'croi' ? 'pop' : 'pour'); } else sfx('pop'); return;
   }
   const c = guests[q.i]; if (!c || c !== q.who || !hud.tray.length) { if (c && c === q.who) say('Поднос пустой', 800); return; }
   const need = [...c.order], any = need[0] === 'any';
@@ -107,11 +107,11 @@ const ITEM = {
   tea: [['.aaaaa.', '.arrra.', '..rrr..', '..rrr..', '.arrra.', '..rrr..', 'sssssss'], { a: '#e6f4ff', r: '#d0502c', s: '#f2f4ff' }],
   coffee: [['.kkkk..', 'wwwwww.', 'wwwwwww', 'wwwww.w', 'wwwwwww', '.wwww..', 'ssssss.'], { k: '#6a3a22', w: '#ffffff', s: '#8ab8ff' }],
   simit: [['..ooo..', '.oyooo.', 'oy...oo', 'oo...yo', 'oo...oo', '.oyoyo.', '..ooo..'], { o: '#c8752e', y: '#ffe3a0' }],
-  bak: [['...g...', '..ggg..', '.yyyyy.', 'yoyoyoy', 'oyoyoyo', '.ooooo.', '..ooo..'], { g: '#7dd05a', y: '#ffd98a', o: '#d08a3a' }],
-  lokum: [['.pppp..', '.pPPp..', '.pPPppp', 'pppppPp', 'pPPpPPp', 'pPPpppp', 'pppp...'], { p: '#ffb0d0', P: '#ff7fb0' }],
+  croi: [['..ooo..', '.oyoyo.', 'oyoooyo', 'ooy.yoo', 'oo...oo', 'o.....o', '.......'], { o: '#c8752e', y: '#ffd98a' }],
+  cake: [['...r...', '..ppp..', '.pwppp.', 'ppppwpp', '.bcbcb.', '.bcbcb.', '..bbb..'], { r: '#e0384f', p: '#ffa0c8', w: '#ffffff', b: '#a8643a', c: '#e0a060' }],
   any: [['.......', '.pp.pp.', 'ppppppp', 'ppppppp', '.ppppp.', '..ppp..', '...p...'], { p: '#ff5a8a' }]
 };
-const NAMES = { tea: 'чай', coffee: 'кофе', simit: 'симит', bak: 'пахлава', lokum: 'лукум' };
+const NAMES = { tea: 'чай', coffee: 'кофе', simit: 'симит', croi: 'круассан', cake: 'кекс' };
 function item(ctx, id, x, y, s, dim = 1) {
   const [rows, pal] = ITEM[id]; ctx.globalAlpha = dim;
   for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) rows.forEach((r, j) => [...r].forEach((c, i) => { if (c !== '.') { ctx.fillStyle = '#1a1024'; ctx.fillRect(x + i * s + ox, y + j * s + oy, s, s); } }));
@@ -135,33 +135,70 @@ function face(ctx, kind, cx, top) {
   for (const [x, y, c] of cells) { ctx.fillStyle = pal[c]; ctx.fillRect(x, y, 2, 2); }
 }
 let bg = null;
-const snow = makeSnow(26, 118, 56, 9);
+const snow = makeSnow(20, 62, 34, 9);
 const box = (b, c, x, y, w, h) => { b.fillStyle = c; b.fillRect(x, y, w, h); };
+// мелкие предметы декора
+function loaf(b, x, y, w) { box(b, '#5a2e18', x - 1, y - 1, w + 2, 6); box(b, '#d08a42', x, y, w, 4); box(b, '#f0b868', x + 1, y, w - 2, 1); for (let i = 2; i < w - 1; i += 3) box(b, '#ffe0a0', x + i, y + 1, 1, 2); }
+function baguette(b, x, y, h) { box(b, '#5a2e18', x - 1, y - 1, 5, h + 1); box(b, '#d99a4e', x, y, 3, h); box(b, '#ffd890', x, y, 1, h); for (let k = 2; k < h; k += 4) box(b, '#a8642e', x + 1, y + k, 2, 1); }
 function makeBg() {
   const [c, b] = makeCanvas(W, H), R = mulberry(7);
-  for (let y = 0; y < 146; y++) for (let x = 0; x < W; x++) box(b, bayer(x, y) < .15 ? '#54304e' : '#472845', x, y, 1, 1);
-  // окно на вечерний Босфор
-  box(b, '#1a1024', 19, 19, 124, 62); const sk = ['#1c1650', '#3a2468', '#74406e', '#b0606c'];
-  for (let y = 0; y < 56; y++) for (let x = 0; x < 118; x++) box(b, sk[Math.min(3, Math.max(0, Math.floor(y / 42 * 4 + bayer(x, y) - .5)))], 22 + x, 22 + y, 1, 1);
-  for (let x = 0; x < 118; x += 6) box(b, '#1d1444', 22 + x, 60 - Math.floor(R() * 9), 6, 18);
-  for (let y = 0; y < 9; y++) { const w = Math.round(Math.sqrt(81 - (9 - y) ** 2)); box(b, '#1d1444', 70 - w, 44 + y, w * 2, 1); } box(b, '#1d1444', 57, 38, 2, 24); box(b, '#1d1444', 82, 38, 2, 24);
-  for (let i = 0; i < 24; i++) box(b, '#ffcf7a', 23 + Math.floor(R() * 116), 58 + Math.floor(R() * 10), 1, 1);
-  box(b, '#251a5a', 22, 69, 118, 9);
-  // гирлянда над окном рисуется в кадре; стойка
-  box(b, '#1a1024', 0, BAR - 1, W, 26); box(b, '#c08a54', 0, BAR, W, 5); box(b, '#e2b078', 0, BAR, W, 1); box(b, '#7a4a34', 0, BAR + 5, W, 19); for (let x = 6; x < W; x += 22) { box(b, '#8f5a3e', x, BAR + 8, 16, 13); box(b, '#643a2a', x, BAR + 20, 16, 1); }
-  // пол — плитка
-  for (let y = 147; y < H; y++) for (let x = 0; x < W; x++) box(b, (Math.floor(x / 12) + Math.floor((y - 147) / 8)) % 2 ? '#3a2a50' : '#46345e', x, y, 1, 1);
+  // стена: тёплая полоска сверху, деревянная панель снизу
+  for (let y = 0; y < 146; y++) for (let x = 0; x < W; x++) box(b, Math.floor(x / 6) % 2 ? (bayer(x, y) < .1 ? '#7a4658' : '#6c3d50') : (bayer(x, y) < .1 ? '#6c3d50' : '#603548'), x, y, 1, 1);
+  box(b, '#1a1024', 0, 95, W, 1); box(b, '#9a6442', 0, 96, W, 2); for (let x = 0; x < W; x++) box(b, x % 12 === 0 ? '#54301f' : '#7a4a30', x, 98, 1, 24);
+  box(b, '#150c22', 0, 0, W, 13);
+  // деревянная вывеска
+  box(b, '#1a1024', 33, 12, 96, 11); box(b, '#8a5430', 34, 13, 94, 9); box(b, '#b87a48', 34, 13, 94, 1); box(b, '#6a3e24', 34, 21, 94, 1); for (const x of [36, 124]) box(b, '#ffd25a', x, 16, 2, 2);
+  // окно на вечерний Босфор с полосатой маркизой
+  box(b, '#1a1024', 46, 27, 70, 41); box(b, '#8a5430', 47, 28, 68, 39); const sk = ['#1c1650', '#3a2468', '#74406e', '#b0606c'];
+  for (let y = 0; y < 34; y++) for (let x = 0; x < 62; x++) box(b, sk[Math.min(3, Math.max(0, Math.floor(y / 26 * 4 + bayer(x, y) - .5)))], 50 + x, 30 + y, 1, 1);
+  for (let x = 0; x < 62; x += 5) box(b, '#1d1444', 50 + x, 57 - Math.floor(R() * 6), Math.min(5, 62 - x), 7);
+  for (let y = 0; y < 6; y++) { const w = Math.round(Math.sqrt(36 - (6 - y) ** 2)); box(b, '#1d1444', 66 - w, 48 + y, w * 2, 1); } box(b, '#1d1444', 57, 43, 1, 14); box(b, '#1d1444', 75, 43, 1, 14);
+  for (let i = 0; i < 12; i++) box(b, '#ffcf7a', 51 + Math.floor(R() * 60), 56 + Math.floor(R() * 5), 1, 1); box(b, '#251a5a', 50, 61, 62, 3);
+  box(b, '#c08a54', 45, 67, 72, 3); box(b, '#1a1024', 45, 70, 72, 1);
+  // слева — полки с хлебом
+  for (const y of [42, 59]) { box(b, '#1a1024', 3, y - 1, 40, 5); box(b, '#b87a48', 4, y, 38, 2); box(b, '#7a4a30', 4, y + 2, 38, 1); }
+  loaf(b, 6, 37, 12); loaf(b, 21, 37, 9); loaf(b, 33, 37, 8); loaf(b, 24, 32, 10);
+  loaf(b, 6, 54, 8); loaf(b, 17, 54, 11); for (const x of [32, 37]) { box(b, '#5a2e18', x - 1, 50, 5, 9); box(b, x === 32 ? '#ffb0c8' : '#9fd8ff', x, 51, 3, 7); box(b, '#ffffff', x, 53, 3, 2); } // баночки
+  // справа — меловая доска с меню
+  box(b, '#1a1024', 119, 29, 40, 36); box(b, '#9a6442', 120, 30, 38, 34); box(b, '#1f3a34', 122, 32, 34, 30);
+  for (const [y, w, cl] of [[41, 12, '#ffd98a'], [48, 9, '#ffb0c8'], [55, 14, '#bfe8d8']]) { box(b, '#dff0e6', 125, y, 3, 3); box(b, '#8fb8a8', 130, y + 1, w, 1); box(b, cl, 148, y, 5, 2); }
+  box(b, '#dff0e6', 130, 35, 18, 1); box(b, '#ff9ab8', 126, 34, 2, 2); box(b, '#ff9ab8', 150, 34, 2, 2);
+  // бра между гостями
+  for (const x of [55, 107]) { box(b, '#1a1024', x - 3, 79, 7, 7); box(b, '#ffe0a0', x - 2, 80, 5, 4); box(b, '#fff6d8', x - 1, 80, 2, 3); box(b, '#c08a54', x - 1, 85, 3, 3); }
+  // прилавок-витрина с выпечкой под стеклом
+  box(b, '#1a1024', 0, BAR - 1, W, 26); box(b, '#d9a066', 0, BAR, W, 4); box(b, '#f6cf98', 0, BAR, W, 1); box(b, '#8a5430', 0, BAR + 4, W, 20);
+  for (let k = 0; k < 4; k++) {
+    const x = 3 + k * 40; box(b, '#1a1024', x, BAR + 6, 36, 15); box(b, '#4a3050', x + 1, BAR + 7, 34, 13); box(b, '#ffdca0', x + 1, BAR + 7, 34, 1); box(b, '#c9b8d8', x + 1, BAR + 18, 34, 1);
+    for (let i = 0; i < 3; i++) item(b, ['croi', 'cake', 'simit', 'cake'][(k + i) % 4], x + 4 + i * 11, BAR + 10, 1);
+    b.globalAlpha = .18; for (let i = 0; i < 9; i++) box(b, '#ffffff', x + 5 + i, BAR + 17 - i, 3, 1); b.globalAlpha = 1;
+  }
+  // на прилавке: торт на подставке и пионы
+  box(b, '#1a1024', 47, 119, 17, 3); box(b, '#e6eeff', 48, 119, 15, 2); box(b, '#1a1024', 49, 109, 13, 10); box(b, '#fff0e0', 50, 113, 11, 5); box(b, '#ffa0c8', 50, 110, 11, 3); for (const x of [51, 54, 58]) box(b, '#ffa0c8', x, 113, 2, 2); box(b, '#e0384f', 55, 107, 2, 3);
+  box(b, '#1a1024', 103, 113, 9, 9); box(b, '#8ab8ff', 104, 114, 7, 8); box(b, '#d8e8ff', 104, 114, 1, 8); for (const [x, y] of [[101, 106], [107, 104], [111, 108]]) { box(b, '#1a1024', x - 1, y - 1, 7, 6); box(b, '#f28ab0', x, y, 5, 4); box(b, '#ffd0e0', x + 1, y + 1, 2, 2); } box(b, '#4fae6a', 105, 111, 5, 3);
+  // пол — плитка в шашку и коврик
+  for (let y = 147; y < H; y++) for (let x = 0; x < W; x++) box(b, (Math.floor(x / 12) + Math.floor((y - 147) / 8)) % 2 ? '#6a4a58' : '#83606a', x, y, 1, 1);
+  box(b, 'rgba(20,10,30,.45)', 0, 147, W, 3);
+  for (let y = 0; y < 15; y++) { const k = Math.round(6 * ((y - 7) / 7) ** 2); box(b, y < 2 || y > 12 ? '#f0c07a' : y % 4 === 1 ? '#c8586a' : '#a83a50', 24 + k, 196 + y, 114 - k * 2, 1); }
+  // мешки с мукой слева, корзина багетов справа
+  for (const [x, y, w] of [[2, 164, 17], [13, 172, 17]]) { // завязанный верх, пузатый низ, колосок
+    const rows = [[4, 0], [3, 1], [5, 2], [6, 3], [3, 4], [2, 5], [1, 6]]; for (let j = 0; j < 20; j++) { const k = j < 7 ? rows[j][0] : j > 17 ? 1 : 0; box(b, '#1a1024', x + k - 1, y + j - 1, w - k * 2 + 2, 3); }
+    for (let j = 0; j < 20; j++) { const k = j < 7 ? rows[j][0] : j > 17 ? 1 : 0; box(b, '#e8d8bc', x + k, y + j, w - k * 2, 1); box(b, '#fff4dc', x + k, y + j, 2, 1); box(b, '#b8a488', x + w - k - 3, y + j, 3, 1); }
+    box(b, '#a84a50', x + 5, y + 3, w - 10, 1); const m = x + (w >> 1); box(b, '#b8722e', m, y + 9, 1, 8); for (let j = 0; j < 3; j++) { box(b, '#d9963e', m - 2, y + 9 + j * 2, 2, 1); box(b, '#d9963e', m + 1, y + 9 + j * 2, 2, 1); }
+  }
+  baguette(b, 143, 158, 18); baguette(b, 149, 154, 22); baguette(b, 155, 159, 17); box(b, '#1a1024', 138, 172, 24, 19); box(b, '#b87a48', 139, 173, 22, 17); for (let y = 0; y < 17; y += 3) for (let x = (y / 3 % 2) * 3; x < 22; x += 6) box(b, '#8a5430', 139 + x, 173 + y, 3, 2); box(b, '#d9a066', 139, 173, 22, 1);
   // рабочий стол
-  box(b, '#1a1024', 0, 219, W, 69); box(b, '#d8c4b0', 0, 220, W, 4); box(b, '#fff0dc', 0, 220, W, 1); box(b, '#5c3a4e', 0, 224, W, 64);
+  box(b, '#1a1024', 0, 219, W, 69); box(b, '#e8d0b0', 0, 220, W, 4); box(b, '#fff4e0', 0, 220, W, 1); box(b, '#7a4a3e', 0, 224, W, 64); for (let y = 268; y < H; y += 9) box(b, '#6a3e34', 0, y, W, 1);
   bg = c;
 }
 function draw(ctx, t, dt) {
   if (!bg) makeBg();
   if (g.ui.phase === 'play') update(dt);
   ctx.drawImage(bg, 0, 0);
-  ctx.save(); ctx.beginPath(); ctx.rect(22, 22, 118, 56); ctx.clip(); ctx.translate(22, 22); drawSnow(ctx, snow, dt, 118, 56, .9); ctx.restore();
-  box(ctx, '#1a1024', 80, 22, 2, 56);
-  for (let x = 4; x < W; x += 9) { const y = 16 + Math.round(Math.sin(x * .12) * 2), on = Math.sin(t * 3 + x) > -.3, col = ['#ff5a7a', '#ffd25a', '#7ad8ff'][Math.floor(x / 9) % 3]; box(ctx, on ? col : '#4a3a5c', x, y, 2, 2); if (on) glow(ctx, x + 1, y + 1, 5, col, .3); }
+  ctx.save(); ctx.beginPath(); ctx.rect(50, 30, 62, 34); ctx.clip(); ctx.translate(50, 30); drawSnow(ctx, snow, dt, 62, 34, .9); ctx.restore();
+  box(ctx, '#5a3420', 80, 30, 2, 34);
+  glow(ctx, 27, 42, 26, '#ffcf8a', .16); glow(ctx, 138, 42, 24, '#ffcf8a', .14);
+  for (const x of [55, 107]) { const f = .32 + .04 * Math.sin(t * 5 + x); glow(ctx, x, 84, 20, '#ffb35c', f); } // бра на стене
+  for (let x = 4; x < W; x += 9) { const y = 25 + Math.round(Math.sin(x * .12) * 2), on = Math.sin(t * 3 + x) > -.3, col = ['#ff5a7a', '#ffd25a', '#7ad8ff'][Math.floor(x / 9) % 3]; box(ctx, on ? col : '#4a3a5c', x, y, 2, 2); if (on) glow(ctx, x + 1, y + 1, 5, col, .3); }
   if (g.ui.phase === 'play') guests.forEach((c, i) => {
     if (!c) return;
     const x = SLOTS[i] + (c.mad > 0 ? Math.round(Math.sin(t * 50)) * 2 : 0), rise = Math.round((1 - c.in) * 26), k = c.left / c.max;
@@ -180,9 +217,9 @@ function draw(ctx, t, dt) {
   const menu = cfg().menu, sw = W / menu.length;
   menu.forEach((id, i) => {
     const x = stX(i), pw = Math.min(30, sw - 3), wait = stock[id] || 0;
-    box(ctx, '#1a1024', x - pw / 2 - 1, 229, pw + 2, 34); box(ctx, queue[0]?.do === 'take' && queue[0].i === i ? '#8a5a8a' : '#74506e', x - pw / 2, 230, pw, 32); box(ctx, '#94688c', x - pw / 2, 230, pw, 1);
+    box(ctx, '#1a1024', x - pw / 2 - 1, 229, pw + 2, 34); box(ctx, queue[0]?.do === 'take' && queue[0].i === i ? '#b87a68' : '#96604e', x - pw / 2, 230, pw, 32); box(ctx, '#b88068', x - pw / 2, 230, pw, 1);
     item(ctx, id, x - 10, 236, 3, wait > 0 ? .3 : 1);
-    if (wait > 0) { box(ctx, '#1a1024', x - 11, 258, 22, 3); box(ctx, '#ffd25a', x - 10, 259, Math.round(20 * (1 - wait / POUR)), 1); }
+    if (wait > 0) { box(ctx, '#1a1024', x - 11, 258, 22, 3); box(ctx, '#ffd25a', x - 10, 259, Math.round(20 * (1 - wait / MAKE[id])), 1); }
   });
   // Рома с подносом
   box(ctx, 'rgba(10,5,25,.35)', Math.round(roma.x) - 9, WALK - 1, 18, 3);
@@ -200,7 +237,7 @@ function press(e) {
   else if (y > 20 && y < 148) guest(Math.min(2, Math.max(0, Math.floor(x / (W / 3)))));
   else if (Math.abs(x - roma.x) < 26 && (hud.tray.length || queue.length)) { hud.tray = []; queue = []; sfx('whoosh'); say('Поднос пустой', 700); }
 }
-onBeforeUnmount(() => { clearTimeout(msgT); clearTimeout(endT); if (window.__cafe?.g === g) delete window.__cafe; });
+onBeforeUnmount(() => { clearTimeout(msgT); clearTimeout(endT); if (window.__bakery?.g === g) delete window.__bakery; });
 </script>
 
 <template>
@@ -211,14 +248,15 @@ onBeforeUnmount(() => { clearTimeout(msgT); clearTimeout(endT); if (window.__caf
       <span v-if="g.ui.endless" class="ct">монетки <b>{{ hud.coins }}</b> · рекорд {{ Math.max(g.save.best || 0, hud.coins) }}</span>
       <span v-else class="ct">гости <b>{{ hud.served }}/{{ g.L().n }}</b></span>
     </div>
+    <div class="sign">пекарня Ромы</div>
     <div v-if="g.ui.phase === 'play'" class="names"><span v-for="id in cfg().menu" :key="id">{{ NAMES[id] }}</span></div>
     <Transition name="fade"><div v-if="g.ui.phase === 'play' && hud.msg" class="msg"><PixText :t="hud.msg" /></div></Transition>
     <button class="x" @pointerdown.stop @click="emit('exit')"><PixIcon n="close" /></button>
-    <LevelShell :g="g" title="Кафе «У Ромы»" date="26 декабря" three="никто не ушёл и ни одного перепутанного заказа"
+    <LevelShell :g="g" title="Пекарня Ромы" date="26 декабря" three="никто не ушёл и ни одного перепутанного заказа"
       endless-text="Гости не кончаются! Зарабатывай монетки, пока трое не уйдут голодными."
-      :clear-text="`Накормлено гостей: ${hud.served}. Лучшее кафе на Босфоре!`"
+      :clear-text="`Накормлено гостей: ${hud.served}. Такую пекарню весь Босфор полюбит!`"
       fail-text="Гости проголодались и разошлись… Откроемся ещё раз?"
-      done-text="Все сыты, а тебе полагается чай от Нуркена. Дверка 26 декабря пройдена."
+      done-text="Репетиция удалась: своя пекарня точно будет! Дверка 26 декабря пройдена."
       @win="emit('win')" />
   </div>
 </template>
@@ -228,6 +266,7 @@ onBeforeUnmount(() => { clearTimeout(msgT); clearTimeout(endT); if (window.__caf
 .hud { position: absolute; top: calc(var(--p) * 5); left: calc(var(--p) * 6); right: calc(var(--p) * 16); display: flex; align-items: center; font-size: calc(var(--p) * 3.8); color: #efe6ff; pointer-events: none; text-shadow: 0 var(--p) 0 #05030c; }
 .hp { display: flex; gap: var(--p); } .hp .off { opacity: .25; }
 .ct { margin-left: auto; } .ct b { color: #ffd24a; font-weight: normal; }
+.sign { position: absolute; top: calc(var(--p) * 15.4); left: 0; right: 0; text-align: center; font-size: calc(var(--p) * 4); line-height: 1; color: #fff0d0; text-shadow: 0 var(--p) 0 #5a2a1a; pointer-events: none; }
 .names { position: absolute; top: calc(var(--p) * 267); left: 0; right: 0; display: flex; font-size: calc(var(--p) * 3.4); color: #ffe3c8; pointer-events: none; }
 .names span { flex: 1; text-align: center; }
 .msg { position: absolute; left: 0; right: 0; margin: auto; width: max-content; max-width: 88%; text-align: center; top: calc(var(--p) * 128); font-size: calc(var(--p) * 3.6); line-height: 1.5; padding: calc(var(--p) * 2) calc(var(--p) * 3.5); background: rgba(14, 10, 34, .94); color: #f2c46b; border: calc(var(--p) * .6) solid #4a3a80; pointer-events: none; z-index: 2; }

@@ -91,11 +91,20 @@ function playTrack() {
 function start() {
   if (!ac) {
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-    ac = new AC(); master = ac.createGain(); master.gain.value = 0.6; master.connect(ac.destination);
+    ac = new AC(); master = ac.createGain(); master.gain.value = gainM(); master.connect(ac.destination);
     playTrack();
-  } else if (ac.state !== 'running') ac.resume().then(playTrack);
+  } else if (halted || ac.state !== 'running') ac.resume().then(playTrack);
+  halted = false;
 }
-function stop() { clearTimeout(timer); if (ac) ac.suspend(); }
+let halted = false; // пауза срабатывает не мгновенно, поэтому помним её сами, а не только по ac.state
+const gainM = () => 0.86 * store.volM;
+// громкость 0 — музыка выключается, больше 0 — включается
+export function setMusicVol(v) {
+  store.volM = v;
+  if (ac) master.gain.setTargetAtTime(gainM(), ac.currentTime, 0.03);
+  if ((v > 0) !== store.music) setMusic(v > 0);
+}
+function stop() { halted = true; clearTimeout(timer); if (ac) ac.suspend(); }
 
 export function setMusic(on) {
   store.music = on;
@@ -113,7 +122,8 @@ export function initMusic() {
 export function playSong(id) {
   const i = ORDER.indexOf(id); if (i < 0) return;
   track = i; store.music = true;
-  if (!ac) start(); else if (ac.state !== 'running') ac.resume().then(playTrack); else playTrack();
+  if (!store.volM) { store.volM = 0.7; if (ac) master.gain.value = gainM(); } // была убавлена в ноль
+  if (!ac || halted || ac.state !== 'running') start(); else playTrack();
 }
 export const trackName = () => T[ORDER[track]].name;
 

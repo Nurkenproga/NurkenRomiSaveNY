@@ -1,15 +1,17 @@
 // 🔊 Звуковые эффекты — 8-бит, всё кодом (Web Audio), без файлов. sfx('jump'), sfx('merge', 4), sfx('win', 3) …
-// Включены, если store.sfx (кнопка в комнате: музыка → звуки → тихо). Свой AudioContext, чтобы пауза музыки их не глушила.
+// Включены, если store.sfx (кнопка «звук» в комнате, SoundPanel.vue). Свой AudioContext, чтобы пауза музыки их не глушила.
 // Новый звук — строка в S. t — задержка в секундах.
 import { store } from '../store.js';
 
 let ac = null, out = null, noiseBuf = null;
 const lastAt = {};
 
+const gainS = () => 2.1 * store.volS;
+export function setSfxVol(v) { store.volS = v; store.sfx = v > 0; if (out) out.gain.setTargetAtTime(gainS(), ac.currentTime, 0.02); }
 function ready() {
   if (!ac) {
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
-    ac = new AC(); out = ac.createGain(); out.gain.value = 1.5; // музыка играет на ~0.1–0.15, эффекты должны быть чуть слышнее
+    ac = new AC(); out = ac.createGain(); out.gain.value = gainS(); // музыка играет на ~0.1–0.15, эффекты должны быть чуть слышнее
     const c = ac.createDynamicsCompressor(); out.connect(c); c.connect(ac.destination);
     noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
     const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
