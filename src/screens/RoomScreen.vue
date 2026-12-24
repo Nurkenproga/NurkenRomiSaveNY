@@ -14,8 +14,9 @@ import StarsRow from '../components/StarsRow.vue';
 import { MILESTONES, totalStars, couponOpen } from '../data/rewards.js';
 import { GAMES } from '../games/index.js';
 import { findEgg } from '../data/eggs.js';
+import { hoursAway } from '../data/visits.js';
 import { almatyHours } from '../scenes/almaty.js';
-import { MORNINGS, MUMBLES, QUIET, WAKE, TOSLEEP, SHUT, OPENED, hello } from '../data/mornings.js';
+import { MORNINGS, MUMBLES, QUIET, WAKE, TOSLEEP, SHUT, OPENED, FIRST, HUGS, DANCE, LOOKS, missed, longMissed, hello } from '../data/mornings.js';
 
 const emit = defineEmits(['intro', 'calendar']);
 const room = createRoom();
@@ -70,7 +71,7 @@ const bub = ref(null);
 let bubT = 0;
 function speak(text, ms = 1600 + text.length * 70) {
   if (!mode) room.hold(ms / 1000);
-  bub.value = { text, x: room.nurX / ROOM_W * 100, low: room.posed && mode !== 'wish' };
+  bub.value = { text, x: room.nurX / ROOM_W * 100, low: room.posed && (mode === 'sit' || mode === 'sleep') };
   clearTimeout(bubT); bubT = setTimeout(() => bub.value = null, ms);
 }
 // --- тихие пасхалки по времени: 11:11, сон ночью (2:00–7:00 по Алматы, пока закрыта шторка), «ничего не делать» ---
@@ -94,7 +95,7 @@ function second() {
     wait(12000, () => { if (mode === 'wish') setMode(''); });
     return;
   }
-  if (mode === 'wish') return;
+  if (['wish', 'hug', 'dance'].includes(mode)) { idle = 0; return; }
   if (shut && isNight()) { if (mode !== 'sleep') setMode('sleep'); return; }
   if (mode === 'sleep') setMode('');
   idle++;
@@ -116,31 +117,50 @@ function curtain() {
   if (mode === 'sleep') { setMode(''); speak(line('w', WAKE), 3200); wait(3600, greet); return; }
   if (mode !== 'wish') speak(shut ? line('s', SHUT) : line('o', OPENED), 2600);
 }
-// фраза дня — один раз за день
+// обнять Рому (если её не было в комнате — она подходит к ёлке); через раз, если играет музыка, — танец
+let hugs = 0;
+function together(kind = hugs % 2 && store.music ? 'dance' : 'hug') {
+  if (mode === 'hug' || mode === 'dance' || mode === 'sleep') return;
+  hugs++; if (!store.final) store.romaHere = true;
+  const id = hugs, ms = kind === 'dance' ? 13000 : 7500; setMode(kind); sfx('star', 5);
+  wait(1500, () => { if (mode !== kind) return; findEgg('hug') ? say('Пасхалка! Обнимашки ♥', 3000) : speak(kind === 'dance' ? line('d', DANCE) : line('h', HUGS), 2600); });
+  wait(ms, () => { if (mode === kind && id === hugs) setMode(''); });
+}
+// встреча: соскучился (не было 5+ часов; больше суток — обнимает), «ты уже проснулась» утром, потом фраза дня — один раз за день
 function greet() {
   const d = new Date(nowMs()), key = [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-');
-  if (store.hello === key || !MORNINGS[key] || mode) return;
-  store.hello = key; sfx('msg'); speak(`${hello(d.getHours())}, Ром${d.getHours() < 5 ? '?' : '!'} ${MORNINGS[key]}`, 9000);
+  if (mode || gone) return;
+  const first = store.hello !== key, hr = d.getHours(), away = hoursAway(), days = Math.round(away / 24);
+  const before = away >= 30 ? longMissed(days) : first && hr >= 5 && hr < 12 ? FIRST[d.getDate() % FIRST.length] : away >= 5 ? missed(Math.round(away))[Math.floor(Math.random() * 4)] : '';
+  store.hello = key;
+  if (before) { sfx('msg'); speak(before, 3200); }
+  if (away >= 30) wait(2600, () => { if (!mode) together('hug'); });
+  if (first && MORNINGS[key]) wait(before ? (away >= 30 ? 10600 : 3500) : 0, () => { if (mode) return; sfx('msg'); speak(before ? MORNINGS[key] : `${hello(hr)}, Ром${hr < 5 ? '?' : '!'} ${MORNINGS[key]}`, 9000); });
 }
+const back = () => { if (!document.hidden) wait(900, greet); }; // вернулась из другого приложения
 function touched() { idle = 0; keepAwake(); if (mode === 'sit') { if (!room.posed) setMode(''); else if (!leave) leave = 8; } else leave = 0; }
 let gone = false, secT = 0;
-if (store.dev) window.__room = { room, idle: n => { idle = n; }, wake: () => !!wake };
+if (store.dev) window.__room = { room, together, greet, idle: n => { idle = n; }, wake: () => !!wake };
 onMounted(() => {
-  secT = setInterval(second, 1000); window.addEventListener('pointerdown', touched); keepAwake();
+  secT = setInterval(second, 1000); window.addEventListener('pointerdown', touched); document.addEventListener('visibilitychange', back); keepAwake();
   // первая встреча за день — фраза дня
   if (isNight()) { shut = true; setMode('sleep'); room.curtain(true, true); }
   wait(1300, greet);
 });
-onBeforeUnmount(() => { gone = true; clearInterval(secT); clearTimeout(bubT); later.forEach(clearTimeout); window.removeEventListener('pointerdown', touched); letSleep(); });
+onBeforeUnmount(() => { gone = true; clearInterval(secT); clearTimeout(bubT); later.forEach(clearTimeout); window.removeEventListener('pointerdown', touched); document.removeEventListener('visibilitychange', back); letSleep(); });
 // --- пасхалки комнаты: тапы по сцене (src/data/eggs.js) ---
 const POKES = ['Ой!', 'Щекотно!', 'Ну Ром…', 'Я вообще-то занят. Скучаю по тебе', 'Ещё раз — и обниму', 'Всё, иду обнимать!'];
-let pets = 0, pokes = 0;
+let pets = 0, pokes = 0, pair = { who: '', at: 0 };
 function tapRoom(e) {
   const r = e.currentTarget.getBoundingClientRect();
   const hit = room.tap((e.clientX - r.left) / r.width * ROOM_W, (e.clientY - r.top) / r.height * ROOM_H);
-  if (hit) sfx({ cat: 'meow', nurken: 'pop', roma: 'star', moon: 'whoosh', curtain: 'whoosh', sleep: 'tick', sit: 'pop' }[hit] || 'click');
+  if (hit) sfx({ cat: 'meow', nurken: 'pop', roma: 'star', moon: 'whoosh', curtain: 'whoosh', sleep: 'tick', sit: 'pop', hug: 'star', dance: 'star' }[hit] || 'click');
   if (hit === 'cat') { pets++; pets >= 5 && findEgg('purr') ? say('Пасхалка! Мурчалка: котик теперь твой ♥', 3000) : say(pets % 2 ? 'Мур…' : 'Мррр-мяу!', 1200); }
-  if (hit === 'nurken') { pokes++; pokes >= 7 && findEgg('poke') ? say('Пасхалка! Нуркен сдаётся: его бомбер — в «нарядах»', 3400) : speak(POKES[(pokes - 1) % POKES.length], 1900); }
+  if (hit === 'nurken' || hit === 'roma') { // тапнула на обоих подряд — обнимаются
+    const now = performance.now(), both = pair.who && pair.who !== hit && now - pair.at < 2500; pair = both ? { who: '', at: 0 } : { who: hit, at: now };
+    if (both) return together();
+  }
+  if (hit === 'nurken') { pokes++; if (pokes % 6 === 0) wait(1500, () => { if (!mode) together('hug'); }); pokes >= 7 && findEgg('poke') ? say('Пасхалка! Нуркен сдаётся: его бомбер — в «нарядах»', 3400) : speak(POKES[(pokes - 1) % POKES.length], 1900); }
   if (hit === 'sit') speak('Сиди-сиди. Я никуда не тороплюсь.', 3000);
   if (hit === 'sleep') { // каждый раз новое, пока не кончатся
     if (!dreams.length) dreams = [...MUMBLES].sort(() => Math.random() - .5);
@@ -153,6 +173,13 @@ function tapRoom(e) {
   if (hit === 'lamp-day') say('Днём звёзд не видно. Загляни, когда стемнеет', 2200);
   if (hit === 'lamp-shut') say('За шторкой неба не видно', 1800);
   if (hit === 'lamp-off') findEgg('lamp') ? say('Пасхалка! Видишь сердце на небе?', 3200) : say('Наше созвездие ♥', 1600);
+}
+// переоделись в гардеробе — Нуркен заметит
+let wore = {};
+function openWardrobe() { wore = { ...store.look }; wardrobe.value = true; }
+function closeWardrobe() {
+  wardrobe.value = false; if (mode) return;
+  for (const w of ['roma', 'nurken']) if ((store.look[w] || 'walk') !== (wore[w] || 'walk') && LOOKS[w][store.look[w]]) return speak(LOOKS[w][store.look[w]], 3600);
 }
 const devOpen = ref(false);
 const wardrobe = ref(false);
@@ -182,10 +209,10 @@ const fresh = computed(() => MILESTONES.some(m => stars.value >= m.stars && !sto
       <button v-if="!store.final" class="side" :class="{ on: store.romaHere }" @click="store.romaHere = !store.romaHere">
         <span class="ic"><PixIcon n="heart" /></span>{{ store.romaHere ? 'вместе' : 'к ёлке' }}
       </button>
-      <button class="side" @click="wardrobe = true"><span class="ic"><PixIcon n="dress" /></span>наряды</button>
+      <button class="side" @click="openWardrobe"><span class="ic"><PixIcon n="dress" /></span>наряды</button>
       <button class="side" :class="{ off: !store.music && !store.sfx }" @click="sound = true"><span class="ic"><PixIcon :n="store.music ? 'note' : store.sfx ? 'bell' : 'mute'" /></span>{{ store.music || store.sfx ? 'звук' : 'тихо' }}</button>
     </div>
-    <Wardrobe v-if="wardrobe" @close="wardrobe = false" />
+    <Wardrobe v-if="wardrobe" @close="closeWardrobe" />
     <SoundPanel v-if="sound" @close="sound = false" />
     <Rewards v-if="rewards" @close="rewards = false" />
     <Transition name="fade"><div v-if="toast" class="toast"><PixText :t="toast" /></div></Transition>

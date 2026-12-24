@@ -44,3 +44,19 @@ export function drawMug(ctx, x, y, t, col = '#f2e6d8', s = 1) {
   for (let k = 0; k < 2; k++) for (let i = 0; i < 4; i++) { const p = (t * .5 + i / 4 + k * .13) % 1; ctx.globalAlpha = .35 * (1 - p); px(ctx, '#ffffff', Math.round(x + (2 + k * 3) * s + Math.sin(p * 6 + k * 2 + t) * s), Math.round(y - 2 * s - p * 5 * s), s, s); }
   ctx.globalAlpha = 1;
 }
+
+// обнимаются: Нуркен в профиль (верх — кадр шага, рука впереди; ноги — «стоит»), Рома прижалась; глаза у него закрыты
+function hugger() {
+  const s = SHEETS.nurken; if (!s.img.complete || !s.img.naturalWidth) return null;
+  const key = 'hug' + s.img.src; if (cache.has(key)) return cache.get(key);
+  const [c, b] = makeCanvas(s.fw, s.fh), y0 = s.fh * 2, cut = 35;
+  b.drawImage(s.img, 0, y0, s.fw, cut, 0, 0, s.fw, cut); b.drawImage(s.img, s.fw, y0 + cut, s.fw, s.fh - cut, 0, cut, s.fw, s.fh - cut);
+  px(b, '#ffcc99', 14, 14, 4, 3); px(b, '#3a2028', 14, 16, 3, 1);
+  cache.set(key, c); return c;
+}
+export function drawHug(ctx, x, y, t) {
+  const n = hugger(), r = SHEETS.roma; if (!n || !r.img.complete || !r.img.naturalWidth) return;
+  const sway = Math.sin(t * 1.8) > .3 ? 1 : 0;
+  ctx.drawImage(r.img, r.fw, r.fh, r.fw, r.fh, Math.round(x + 18 - r.fw) + sway, Math.round(y - r.fh * 2), r.fw * 2, r.fh * 2);
+  ctx.drawImage(n, Math.round(x - n.width) + sway, Math.round(y - n.height * 2), n.width * 2, n.height * 2);
+}

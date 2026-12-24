@@ -2,8 +2,8 @@
 import { makeCanvas, px, ditherV, bayer, glow, makeSnow, drawSnow, mulberry } from '../pixel/util.js';
 import { createAlmatySky, phaseAt } from './almaty.js';
 import { createTree } from './tree.js';
-import { createWalker } from '../pixel/walker.js';
-import { drawSit, drawPlaid, drawMug, drawFront } from '../pixel/cozy.js';
+import { createWalker, drawHero } from '../pixel/walker.js';
+import { drawSit, drawPlaid, drawMug, drawFront, drawHug } from '../pixel/cozy.js';
 import { DIG } from '../games/shared/kit.js';
 import { DAYS, roomUpgrades } from '../data/days.js';
 
@@ -139,10 +139,12 @@ export function createRoom() {
   const hearts = [], hop = { nurken: 0, roma: 0 };
   const love = (x, y, n = 3) => { for (let i = 0; i < n; i++) hearts.push({ x: x + (i - (n - 1) / 2) * 7, y: y - (i % 2) * 4, t: 1.2 }); };
   const HSTARS = [[46, 60], [38, 52], [33, 44], [35, 37], [41, 36], [46, 41], [51, 36], [57, 37], [59, 44], [54, 52]];
-  // режимы Нуркена: 'sleep' — спит у ёлки, 'sit' — подошёл и сел рядом, 'wish' — загадывает желание в 11:11
-  let mode = '', posed = false, modeT = 0;
+  // 'hug' — обнимаются, 'dance' — танцуют (нужна Рома); остальные режимы Нуркена: 'sleep' — спит у ёлки, 'sit' — подошёл и сел рядом, 'wish' — загадывает желание в 11:11
+  let mode = '', posed = false, modeT = 0, heartT = 0;
   function setMode(m) {
-    if (m === mode) return; mode = m; posed = false; modeT = 0;
+    if (m === mode) return;
+    if (mode === 'dance') { walkN.st.x = 34; walkR.st.x = 68; }
+    mode = m; posed = false; modeT = 0;
     if (m === 'sleep') { walkN.st.x = last.withRoma ? 32 : 44; }
     if (!m) { walkN.st.wait = 1.5; walkN.st.walking = false; }
   }
@@ -157,6 +159,7 @@ export function createRoom() {
       if (who === 'roma' && !last.withRoma) continue;
       const s = w.st;
       if (Math.abs(x - s.x) < 16 && y < s.y && y > s.y - 82) {
+        if (mode === 'hug' || mode === 'dance') { love(50, 170, 3); return mode; }
         if (who === 'nurken' && mode && mode !== 'wish') { if (mode === 'sit') love(s.x, s.y - 74, 1); return mode; }
         hop[who] = 0.3; s.walking = false; s.wait = 2.5; s.dir = 'down';
         love(s.x, s.y - 86, who === 'roma' ? 3 : 1); return who;
@@ -285,17 +288,28 @@ export function createRoom() {
       // герои
       // в финале Нуркен ходит ближе к окну, Рома — рядом справа
       if (mode) {
-        const s = walkN.st, goal = withRoma ? 32 : 44; modeT += dt;
-        if (Math.abs(s.x - goal) > 1) { posed = false; s.tx = goal; s.walking = true; s.wait = 1; walkN.update(dt); }
-        else { s.walking = false; s.dir = 'down'; posed = !withRoma || !walkR.st.walking || Math.abs(walkR.st.x - s.x - 34) < 3; }
+        const s = walkN.st, pair = mode === 'hug' || mode === 'dance', goal = pair ? 36 : withRoma ? 32 : 44; modeT += dt;
+        if (Math.abs(s.x - goal) > 1) { posed = false; s.tx = goal; s.walking = true; s.wait = 1; walkN.update(pair ? dt * 2.2 : dt); }
+        else { s.walking = false; s.dir = 'down'; posed = !withRoma || !walkR.st.walking || Math.abs(walkR.st.x - s.x - (mode === 'hug' ? 18 : 34)) < 3; }
       } else walkN.update(dt);
       if (withRoma && walkN.st.tx > 46) walkN.st.tx = 46;
       const heroes = [walkN];
-      if (withRoma) { walkR.update(dt, walkN); heroes.push(walkR); }
+      if (withRoma) { const p2 = mode === 'hug' || mode === 'dance'; walkR.update(p2 ? dt * 2.2 : dt, walkN, mode === 'hug' ? 18 : 34); heroes.push(walkR); }
       ctx.save(); ctx.globalAlpha = 0.35; ctx.fillStyle = '#05030c';
-      for (const w of heroes) { ctx.beginPath(); ctx.ellipse(w.st.x, w.st.y - 1, 15, 3, 0, 0, 6.29); ctx.fill(); }
+      if (!(posed && mode === 'dance')) for (const w of heroes) { ctx.beginPath(); ctx.ellipse(w.st.x, w.st.y - 1, 15, 3, 0, 0, 6.29); ctx.fill(); }
       ctx.restore();
-      if (posed && mode !== 'wish') { // под одним пледом
+      if (posed && withRoma && mode === 'hug') {
+        drawHug(ctx, walkN.st.x, FEET, t);
+        if ((heartT -= dt) <= 0) { heartT = .55; love(walkN.st.x + 4 + Math.random() * 22, FEET - 86, 1); }
+      } else if (posed && withRoma && mode === 'dance') { // кружатся: меняются местами, Рома делает поворот
+        const a = modeT * 1.5, cx = 54, fr = [0, 1, 2, 1][Math.floor(modeT * 5) % 4], up = Math.abs(Math.sin(modeT * 5)) > .7 ? 2 : 0;
+        const nx = cx - Math.cos(a) * 18, rx = cx + Math.cos(a) * 18, ny = FEET - 2 - Math.sin(a) * 4, ry = FEET - 2 + Math.sin(a) * 4, spin = modeT % 4 > 2.8;
+        const N = () => drawHero(ctx, 'nurken', nx < rx ? 'right' : 'left', spin ? 1 : fr, nx, ny - (spin ? 0 : up), 2);
+        const Rm = () => drawHero(ctx, 'roma', spin ? ['left', 'up', 'right', 'down'][Math.floor(modeT * 8) % 4] : rx > nx ? 'left' : 'right', spin ? 1 : fr, rx, ry - (spin ? 2 : 2 - up), 2);
+        if (ny < ry) { N(); Rm(); } else { Rm(); N(); }
+        for (let k = 0; k < 4; k++) { const p = (modeT * .4 + k / 4) % 1, x = Math.round(cx - 34 + k * 22 + Math.sin(p * 6 + k) * 4), y = Math.round(178 - p * 34), c = ['#ffd25a', '#ff8ab8', '#7ad8ff', '#b8f0a0'][k]; ctx.globalAlpha = Math.min(1, p * 5, (1 - p) * 3); px(ctx, c, x, y, 3, 2); px(ctx, c, x + 2, y - 6, 1, 6); px(ctx, c, x + 3, y - 6, 2, 1); px(ctx, c, x + 4, y - 5, 1, 2); ctx.globalAlpha = 1; }
+        if ((heartT -= dt) <= 0) { heartT = 1.1; love(cx, FEET - 88, 1); }
+      } else if (posed && mode !== 'wish') { // под одним пледом
         const xs = heroes.map(w => Math.round(w.st.x)), y = FEET + 2, breath = Math.sin(t * 1.6) > .2 ? 0 : 1;
         heroes.forEach(w => drawSit(ctx, w.st.who, w.st.x, y, { closed: mode === 'sleep' || t % 4.3 < .14, dy: w.st.who === 'nurken' ? breath : 1 - breath }));
         drawPlaid(ctx, xs, y);
