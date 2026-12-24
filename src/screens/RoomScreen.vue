@@ -16,7 +16,7 @@ import { GAMES } from '../games/index.js';
 import { findEgg } from '../data/eggs.js';
 import { hoursAway } from '../data/visits.js';
 import { almatyHours } from '../scenes/almaty.js';
-import { MORNINGS, MUMBLES, QUIET, WAKE, TOSLEEP, SHUT, OPENED, FIRST, HUGS, DANCE, LOOKS, missed, longMissed, hello } from '../data/mornings.js';
+import { MORNINGS, MUMBLES, QUIET, WAKE, TOSLEEP, SHUT, OPENED, FIRST, NIGHT, HUGS, DANCE, LOOKS, missed, longMissed, hello } from '../data/mornings.js';
 
 const emit = defineEmits(['intro', 'calendar']);
 const room = createRoom();
@@ -127,15 +127,21 @@ function together(kind = hugs % 2 && store.music ? 'dance' : 'hug') {
   wait(ms, () => { if (mode === kind && id === hugs) setMode(''); });
 }
 // встреча: соскучился (не было 5+ часов; больше суток — обнимает), «ты уже проснулась» утром, потом фраза дня — один раз за день
+const dayKey = d => [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-');
+function nightLine() { // '' — не ночь или этой ночью уже говорил
+  const d = new Date(nowMs()), h = d.getHours(), key = dayKey(new Date(nowMs() - 6 * 3600000));
+  if ((h >= 5 && h < 23) || store.night.key === key) return '';
+  const n = store.night.n; store.night = { key, n: n + 1 }; return NIGHT[n % NIGHT.length];
+}
 function greet() {
-  const d = new Date(nowMs()), key = [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-');
+  const d = new Date(nowMs()), key = dayKey(d);
   if (mode || gone) return;
-  const first = store.hello !== key, hr = d.getHours(), away = hoursAway(), days = Math.round(away / 24);
-  const before = away >= 30 ? longMissed(days) : first && hr >= 5 && hr < 12 ? FIRST[d.getDate() % FIRST.length] : away >= 5 ? missed(Math.round(away))[Math.floor(Math.random() * 4)] : '';
-  store.hello = key;
-  if (before) { sfx('msg'); speak(before, 3200); }
+  const first = store.hello !== key && d.getHours() >= 5, hr = d.getHours(), away = hoursAway(), days = Math.round(away / 24);
+  const before = away >= 30 ? longMissed(days) : nightLine() || (first && hr >= 5 && hr < 12 ? FIRST[d.getDate() % FIRST.length] : away >= 5 ? missed(Math.round(away))[Math.floor(Math.random() * 4)] : '');
+  if (first) store.hello = key; // новый день начинается в 5 утра, ночь утреннюю встречу не съедает
+  if (before) { sfx('msg'); speak(before, Math.max(3200, 1800 + before.length * 60)); }
   if (away >= 30) wait(2600, () => { if (!mode) together('hug'); });
-  if (first && MORNINGS[key]) wait(before ? (away >= 30 ? 10600 : 3500) : 0, () => { if (mode) return; sfx('msg'); speak(before ? MORNINGS[key] : `${hello(hr)}, Ром${hr < 5 ? '?' : '!'} ${MORNINGS[key]}`, 9000); });
+  if (first && MORNINGS[key]) wait(before ? (away >= 30 ? 10600 : Math.max(3500, 2100 + before.length * 60)) : 0, () => { if (mode) return; sfx('msg'); speak(before ? MORNINGS[key] : `${hello(hr)}, Ром${hr < 5 ? '?' : '!'} ${MORNINGS[key]}`, 9000); });
 }
 const back = () => { if (!document.hidden) wait(900, greet); }; // вернулась из другого приложения
 function touched() { idle = 0; keepAwake(); if (mode === 'sit') { if (!room.posed) setMode(''); else if (!leave) leave = 8; } else leave = 0; }
@@ -144,7 +150,7 @@ if (store.dev) window.__room = { room, together, greet, idle: n => { idle = n; }
 onMounted(() => {
   secT = setInterval(second, 1000); window.addEventListener('pointerdown', touched); document.addEventListener('visibilitychange', back); keepAwake();
   // первая встреча за день — фраза дня
-  if (isNight()) { shut = true; setMode('sleep'); room.curtain(true, true); }
+  if (isNight()) { shut = true; setMode('sleep'); room.curtain(true, true); wait(2200, () => { const s = mode === 'sleep' && nightLine(); if (s) speak(s, 6000); }); }
   wait(1300, greet);
 });
 onBeforeUnmount(() => { gone = true; clearInterval(secT); clearTimeout(bubT); later.forEach(clearTimeout); window.removeEventListener('pointerdown', touched); document.removeEventListener('visibilitychange', back); letSleep(); });
